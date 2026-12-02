@@ -7,6 +7,7 @@ using UnityEngine;
 // BRYN-92: celý príchod hostí z lode na ostrov musí trvať najviac 90 sekúnd.
 // BRYN-52: vlna sa skončí, keď hostia už nepribúdajú (všetci došli na ostrov) a všetky rady sú prázdne.
 // BRYN-54: po skončení vlny sa zobrazí výsledok (ResultScreen). Start Wave sa odomkne až po jeho zavretí.
+// BRYN-80/81/83/84: pri štarte vlny sa vynuluje hodnotenie (WaveRating), pri konci sa doplní do výsledku.
 // Loď (BoatController) si od správcu vlny berie počet hostí a odstup medzi nimi.
 // Skript patrí na prázdny objekt WaveManager v scéne.
 public class WaveManager : MonoBehaviour
@@ -18,11 +19,11 @@ public class WaveManager : MonoBehaviour
 
     [Header("Vlna")]
     [Tooltip("Koľko hostí privezie jedna vlna.")]
-    [Min(1)] [SerializeField] private int guestsPerWave = 10;
+    [Min(1)][SerializeField] private int guestsPerWave = 10;
 
     [Tooltip("Za koľko sekúnd vystúpia z lode všetci hostia (od prvého po posledného). " +
              "Zvyšok do 90 s je rezerva na plavbu lode a chôdzu po móle.")]
-    [Range(0f, 75f)] [SerializeField] private float arrivalSpread = 60f;
+    [Range(0f, 75f)][SerializeField] private float arrivalSpread = 60f;
 
     // Fázy vlny: nič sa nedeje / hostia prichádzajú / hostia už nepribúdajú, čakáme na prázdne rady.
     private enum WaveState
@@ -36,7 +37,7 @@ public class WaveManager : MonoBehaviour
     private int waveGuests;
     private int arrivedGuests;
     private float waveStartTime;
-    private int coinsAtStart;
+    private int servedGuestsAtStart;
     private StartWaveButton startWaveButton;
     private ResultScreen resultScreen;
 
@@ -120,7 +121,15 @@ public class WaveManager : MonoBehaviour
         waveGuests = guestsPerWave;
         arrivedGuests = 0;
         waveStartTime = Time.time;
-        coinsAtStart = CurrentCoins();
+
+        // BRYN-69: Remember the served guest count at wave start.
+        servedGuestsAtStart = GuestStatistics.Instance != null
+            ? GuestStatistics.Instance.ServedGuests
+            : 0;
+
+        // BRYN-80/81: Reset guest satisfaction tracking for the new wave.
+        WaveRating.BeginWave();
+
 
         Debug.Log($"Vlna začala: {waveGuests} hostí, odstup {ArrivalInterval:0.0} s.");
     }
@@ -175,28 +184,116 @@ public class WaveManager : MonoBehaviour
         return true;
     }
 
+
+
+
     private void FinishWave()
     {
+        // Prevent this wave from being completed more than once.
         state = WaveState.Idle;
+
+        // BRYN-69: Count guests served during this wave.
+        int totalServed = GuestStatistics.Instance != null
+            ? GuestStatistics.Instance.ServedGuests
+            : 0;
+
+        int servedThisWave = Mathf.Max(
+            0,
+            totalServed - servedGuestsAtStart
+        );
 
         WaveResult result = new WaveResult
         {
             guestsArrived = arrivedGuests,
-            coinsEarned = CurrentCoins() - coinsAtStart,
+            guestsServed = servedThisWave,
             durationSeconds = Time.time - waveStartTime,
             finishedAtRealtime = Time.realtimeSinceStartup
         };
 
-        Debug.Log($"Vlna skončila: hostia {result.guestsArrived}, mince {result.coinsEarned:+0;-0;0}, trvanie {result.durationSeconds:0.0} s.");
+        // BRYN-80/81: Calculate satisfaction and wave rating.
+        WaveRating.Complete(result);
+
+        // BRYN-69: Calculate the reward using the wave rating.
+        result.calculatedCoinReward =
+            WaveRewardCalculator.CalculateCoins(
+                servedThisWave,
+                result.stars
+            );
+
+
+        // BRYN-70/71: Award coins and energy after the wave ends.
+        GameManager manager = GameManager.Instance;
+
+        if (manager != null && manager.CurrentState != null)
+        {
+            // BRYN-70: Calculate the actual coin award.
+            int coinReward = Mathf.Max(
+                0,
+                result.calculatedCoinReward
+            );
+
+            // BRYN-71: Read the energy multiplier from GameConfig.
+            // Use 5 as fallback when no configuration is assigned.
+            int energyPerStar = manager.Config != null
+                ? Mathf.Max(0, manager.Config.energyPerStar)
+                : 5;
+
+            int energyReward =
+                Mathf.Clamp(result.stars, 0, 5) * energyPerStar;
+
+            // Credit both rewards at the end of the wave.
+            manager.CurrentState.coins += coinReward;
+            manager.CurrentState.energy += energyReward;
+
+            // Store the actual awarded amounts.
+            result.coinsEarned = coinReward;
+            result.energyEarned = energyReward;
+
+            // Save both rewards together.
+            manager.SaveGame();
+
+            Debug.Log(
+                $"BRYN-70: Awarded {coinReward} coins | " +
+                $"New balance: {manager.CurrentState.coins}"
+            );
+
+            Debug.Log(
+                $"BRYN-71: Awarded {energyReward} energy | " +
+                $"Rating: {result.stars}/5 | " +
+                $"New energy: {manager.CurrentState.energy}"
+            );
+        }
+        else
+        {
+            result.coinsEarned = 0;
+            result.energyEarned = 0;
+
+            Debug.LogError(
+                "BRYN-70/71: Cannot award rewards. " +
+                "GameManager or GameState is missing."
+            );
+        }
+
+
+        Debug.Log(
+            $"BRYN-69: Wave finished | " +
+            $"Served: {servedThisWave}/{arrivedGuests} | " +
+            $"Rating: {result.stars}/5 | " +
+            $"Calculated reward: {result.calculatedCoinReward} coins"
+        );
+
+        // Notify the result screen and other listeners.
         WaveEvents.RaiseWaveFinished(result);
 
-        // Ďalšia vlna sa dá spustiť až po zavretí výsledku (WaveEvents.ResultScreenClosed).
-        // Ak v scéne obrazovka s výsledkom nie je, odomkneme tlačidlo hneď.
+        // Unlock the next wave if there is no result screen.
         if (resultScreen == null)
         {
             UnlockStartWaveButton();
         }
     }
+
+
+
 
     private void UnlockStartWaveButton()
     {
@@ -206,11 +303,6 @@ public class WaveManager : MonoBehaviour
         }
     }
 
-    private static int CurrentCoins()
-    {
-        GameManager manager = GameManager.Instance;
-        return manager != null && manager.CurrentState != null ? manager.CurrentState.coins : 0;
-    }
 
     // BRYN-92: kontrola, že príchod hostí trval najviac 90 sekúnd.
     private void LogArrivalDuration(float duration)

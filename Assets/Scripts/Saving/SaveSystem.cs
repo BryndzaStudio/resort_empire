@@ -35,9 +35,14 @@ public static class SaveSystem
         // Missing fields in older saves keep the starting content. Existing
         // values, including zero workers or an empty building list, overwrite it.
         var state = new GameState(0, 0, 0);
+        state.workerAssignments = null;
         JsonUtility.FromJsonOverwrite(json, state);
 
-        // BRYN-29: budovy zo starého savu nemajú capacity (0), doplníme východiskovú hodnotu.
+        // BRYN-21: budovy, ktoré starý save nepozná (bazén, bungalovy), sa doplnia ako stavenisko.
+        state.EnsureAllBuildings();
+        state.EnsureStaffing();
+
+        // BRYN-28: kapacita sa počíta z levelu, tu už len ošetríme obsadené miesta.
         if (state.buildings != null)
         {
             foreach (BuildingState building in state.buildings)

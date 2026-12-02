@@ -18,6 +18,8 @@ These controls work while the game is running in Unity Play mode, provided the `
 | C   | Add 100 coins                                     |
 | E   | Remove 10 energy                                  |
 | S   | Save the current game state                       |
+| N   | Add one completed wave (temporary, BRYN-26)       |
+| W   | Transfer one worker to the empty unlocked building |
 | P   | Print the current game state in the Unity Console |
 
 Click inside the Game view before using the controls.
@@ -36,8 +38,8 @@ Click inside the Game view before using the controls.
 - A new game has two available workers, stored as `workerCount` (BRYN-12).
 - These defaults are created with each new `GameState`; separate games do not share building instances.
 - Loading an older save that only contains coins, energy and resort value adds the starting buildings and workers while retaining those resource values. The next save includes the new fields.
-- Saved building levels, active flags and worker counts are retained on later loads. Zero workers and an explicitly empty building list are not reset to the starting defaults.
-- As with the existing resource stories, this implementation is game-state data with Console inspection. Building placement, worker characters and task assignment are not implemented.
+- Saved building levels and active flags are retained. BRYN-35 normalizes the worker count to unlocked buildings minus one (minimum zero), including legacy saves with zero or excess workers.
+- Workers are anonymous assignments to buildings. Named worker characters are outside prototype scope.
 
 ## Top bar HUD (BRYN-14)
 
@@ -47,6 +49,14 @@ Click inside the Game view before using the controls.
 - `SafeAreaFitter.cs` fits the prefab root to `Screen.safeArea`, so the counters keep their margin inside notches and rounded corners.
 - Add the prefab as a child of `UIRoot` (Canvas). It does not block clicks (`raycastTarget` is off).
 - To test it, add `GameManager` and `GameStateTester` to the scene and press `C` / `E` (see Debug controls).
+
+### Wave forecast (BRYN-16)
+
+- `WaveForecast` in `TopBarHud.prefab` sits under the counters (same `top_bar_counter` background, 300x80, TMP text, `raycastTarget` off). It shows `Vlna: N hostí`, where N = `WaveManager.Instance.GuestsPerWave`. Guest needs are drawn on arrival, so they are not part of the forecast. The label is short because `Ďalšia vlna: N hostí` did not fit the sprite legibly (it has no 9-slice border, so the background is not widened).
+- It is visible while `WaveManager.IsWaveRunning` is false (before the first wave and after a wave) and hidden during a wave. It is also hidden when there is no `WaveManager` in the scene.
+- `TopBarHud.UpdateForecast` polls in `Update` and touches the UI only when the visibility or `GuestsPerWave` changes (no per-frame allocations). The fields are `forecastRoot` and `forecastText`.
+- `IsWaveRunning` turns false in `WaveManager.FinishWave`, so the forecast reappears when the result screen opens (behind its overlay), not after `Pokračovať`.
+- Neither `StartWaveButton` nor `WaveManager` was changed.
 
 ## Start Wave button (BRYN-48)
 
@@ -97,10 +107,65 @@ Click inside the Game view before using the controls.
 - `BoatController` waits only for guests to finish the pier journey, so building queues do not hold the boat at the dock. Assignment happens before the arrival event, including for the final guest of a wave.
 - Destroying a guest releases its reservation or removes it from the queue without counting it as served. Disabling `GuestManager` clears its own visits and reservations.
 
+## Building info panel (BRYN-112)
+
+- `BuildingUpgradePanel` po ťuknutí na budovu ukazuje jej level, kapacitu a personál ("obsluhovaná" / "bez obsluhy" podľa `GameState.IsStaffed`), aj na maximálnom leveli.
+
+## Odomknutie budov (BRYN-26, BRYN-27)
+
+- Pool a Bungalows sú na začiatku stavenisko (`isActive = false`). Míľnik je počet dokončených vĺn: `GameState.wavesCompleted` (ukladá sa do `resort_save.json`, starý save ho má 0).
+- Vlny aj ceny sú na jednom mieste, v `BuildingState.Unlocks`: Pool po 3. vlne za 500 mincí, Bungalows po 6. vlne za 1 000 mincí (ceny sú dočasné). Čítajú sa cez `BuildingState.UnlockWave(type)` a `UnlockCost(type)`, ktoré vrátia `-1` pre budovy, ktoré sa neodomykajú.
+- `WaveProgressTracker` sa vytvorí sám pri štarte hry (`RuntimeInitializeOnLoadMethod`, `DontDestroyOnLoad`), do scény ho netreba dávať. Pri `WaveEvents.WaveFinished` zvýši `wavesCompleted` a hru uloží až o jeden frame neskôr, aby zápis súboru nezdržal obrazovku s výsledkom (BRYN-93). `WaveManager` sa nemení.
+- Ťuknutie na stavenisko otvorí `BuildingUnlockPanel` (vytvorí sa sám pri prvom použití, UI v kóde, sortingOrder 150: nad upgrade panelom 100, pod Nastaveniami 200). Pred míľnikom ukáže `Odomkne sa po N. vlne (dokončené X/N)`. Po míľniku je tlačidlo `Odomknúť` s cenou; nejde, keď beží vlna alebo je málo mincí (s dôvodom).
+- Odomknutie odpočíta mince, nastaví `isActive = true` a uloží hru. Budovu zobrazí `BuildingView` sám. Sprity panelu sa preberajú z `BuildingUpgradePanel.Instance` (4 verejné gettery), bez neho sa použijú farby.
+- Odomknuté budovy zatiaľ nemajú potreby hostí (mimo tohto tasku).
+- Testovanie: kláves `N` pridá dokončenú vlnu (pozri Debug controls).
+
+## Settings (BRYN-18)
+
+- Tlačidlo `Nastavenia` (`SettingsButton`) je v `TopBarHud.prefab` vpravo hore, mimo `Bars`. Ikona zatiaľ nie je, preto je tam sprite `btn_secondary` s TMP textom. Výmena za ikonu = zmeniť sprite v `Image` a vypnúť/zmeniť text `Label`.
+- `Assets/Prefabs/UI/SettingsPanel.prefab` má vlastný Canvas (Overlay, `sortingOrder` 200, nad `BuildingUpgradePanel` so 100). `SettingsButton` ho vytvorí z prefabu (serialized `Panel Prefab`, bez `Resources.Load`) pri prvom otvorení, potom ho len zapína a vypína. Stmavené pozadie zachytáva kliky (nedá sa ťuknúť na budovy) a ťuknutím naň sa panel zavrie. Hra pod panelom beží ďalej.
+- Panel má dva nezávislé prepínače: `Zvuky` a `Hudba` (zapnuté = `state_ok`, vypnuté = stlmený obrázok a text `Vyp`).
+- `GameAudioSettings` (statická trieda) drží `SoundMuted` a `MusicMuted` a udalosť `Changed`. Ukladá sa cez `PlayerPrefs` (`settings.soundMuted`, `settings.musicMuted`) pri každej zmene, nie do `GameState` ani `resort_save.json`. Názov nie je `AudioSettings`, lebo ten patrí Unity.
+- Projekt zatiaľ neobsahuje žiadny zvuk ani audio súbory. Pridané je len nastavenie a napojenie.
+
+### Ako napojiť vlastný zvuk
+1. Pridaj `AudioSource` s tvojím zvukom alebo hudbou.
+2. Pridaj na ten istý objekt komponent `AudioChannel` a vyber `Channel`: `Sound` (efekty) alebo `Music` (hudba).
+3. Hotovo: `AudioChannel` nastaví `AudioSource.mute` pri zapnutí objektu aj pri zmene nastavenia za behu. Na tom istom `AudioSource` nenastavuj `mute` sám, prepísalo by sa.
+4. Ak zvuk púšťaš cez `AudioSource.PlayClipAtPoint` alebo vytváraš `AudioSource` v kóde, pridaj `AudioChannel` aj tam (`gameObject.AddComponent<AudioChannel>().Kind = AudioChannel.Channel.Sound`), alebo si pozri `GameAudioSettings.SoundMuted` pred prehraním.
+
+## Hodnotenie vlny (BRYN-80, BRYN-81, BRYN-83, BRYN-84)
+
+- BRYN-81: spokojnosť hosťa sa počíta z čakania od príchodu na ostrov (koniec móla) po začiatok obsluhy v budove. Čas obsluhy sa nepočíta. Čakanie do `Satisfied Wait Seconds` (8 s) = 100 %, od `Unhappy Wait Seconds` (40 s) = 0 %, medzi tým rovnomerne. Chôdza k budove a státie v rade sa počítajú do čakania.
+- `GuestManager` vyvolá statickú udalosť `GuestServiceStarted(hosť, budova, čakanie)` v momente, keď hosť vojde do budovy. `GuestState.arrivedAt` je čas príchodu na ostrov.
+- BRYN-80: `WaveRating` (statická trieda, do scény sa nepridáva) zbiera spokojnosť hostí počas vlny. `WaveManager` ju vynuluje pri štarte vlny a tesne pred `WaveEvents.WaveFinished` doplní do `WaveResult`: `satisfaction` (priemer v %), `stars` (1 – 5) a `buildings`.
+- Prahy hviezdičiek sú v `Assets/Config/GameConfig.asset`: `Min Satisfaction For 2/3/4/5 Stars` (20/40/60/80 %). 1 hviezdička je vždy minimum.
+- BRYN-83/84: pre každú aktívnu budovu je v `WaveResult.buildings` počet hostí a priemerné čakanie. Budova je bottleneck, ak čakanie presiahlo `Bottleneck Wait Seconds` (15 s). Obrazovka s výsledkom ich vypíše v stĺpcoch „Čo vyšlo“ (nie bottleneck, aj budovy bez hostí) a „Čo treba vylepšiť“ (bottleneck).
+- `ResultScreen` má nové voliteľné polia `Star Full Sprite` a `Star Empty Sprite` (`icon_star_full`, `icon_star_empty` z `Assets/Art/horny-panel`, Texture Type musí byť Sprite). Bez nich sa hviezdička nakreslí v kóde.
+- Hostia, ktorí sa nedostali do žiadnej budovy (napr. chýba budova pre ich potrebu), sa do spokojnosti nepočítajú.
+
+## Zmena personálu na budove (BRYN-37, BRYN-91)
+
+- Keď sa budove zmení obsluha (`GameState.IsStaffed`), nad odznakom s pracovníkom sa objaví zelené `+1 personál` (pribudol) alebo červené `-1 personál` (ubudol). Text je na tmavej podložke, vystúpi nahor a za 1 s zmizne.
+- `StaffChangeIndicator` si pridáva `BuildingView` sám (len ak má prefab priradený `Worker Badge Sprite`), prefab ani scéna sa nemenia. Pri prvom zobrazení budovy sa nič neukáže, len pri zmene.
+- Nezáleží na tom, čo personál zmenilo (presun personálu BRYN-33/34, nový pracovník, kláves `W` v `GameStateTester`). Stačí, aby to bolo vidieť v `GameState.IsStaffed`.
+- BRYN-40: nový člen personálu sa objaví v novej budove. Pri odomknutí budovy `GameState.ActivateBuilding` pridá pracovníka priamo do nej (ostatné priradenia sa nemenia). `BuildingView` zistí, že sa budova práve zmenila zo staveniska na hotovú a dostala pracovníka, a namiesto `+1 personál` ukáže `Nový personál!`.
+- BRYN-91: zmena sa zobrazí do 100 ms. Text je vytvorený vopred a len sa zapne v tom istom frame, v ktorom `BuildingView` zmenu zistí (kontroluje ju každý frame, takže najneskôr o 1 frame). Na konci frame sa do Console vypíše `BRYN-91: ... zobrazený za X ms`, nad 100 ms varovanie.
+
 ## Current limitations
 
-- Workers are represented by a count; individual workers and assignments are not yet modeled.
-- Building upgrades and activation have saved state only; no upgrade or activation gameplay is included.
-- Service duration is configurable per building; level, worker and boost modifiers are separate work.
-- Full wave/guest save-and-resume is deferred by agreement. Saving behavior is unchanged: occupancy is persisted, but visits, queues and service progress are not. Reloading a save made during service can leave occupied places without guests; the follow-up must restore complete wave state, as required by the technical document, rather than silently reset progress.
+- Workers have one slot per unlocked building; named staff and multiple slots are outside prototype scope.
+- Service duration is configurable per building and responds to staffing and boosts. Levels increase capacity, not service speed.
+- Full wave/guest save-and-resume remains separate work. Persisting worker assignments does not resume an interrupted wave.
 - Save-file corruption handling and validation still need to be implemented.
+
+## Staff transfers (BRYN-33, BRYN-34, BRYN-35, BRYN-36, BRYN-39)
+
+- Tap an unlocked building, then **Presunúť personál**. For a staffed building, choose an empty destination; for an empty building, choose a staffed source. Locked buildings are excluded, occupied destinations are disabled, and successful transfers close the panel so the existing staff-change indicators are visible.
+- Transfers are immediate and free, before or during a wave. `GameManager.TryTransferStaff` checks application pause and `Time.timeScale` before changing anything. The controls are disabled while paused; no new pause screen is introduced.
+- `GameState.workerAssignments` stores building type IDs, one worker per assigned building. `IsStaffed` drives both the existing badges and service speed. No wave event resets assignments.
+- New games assign two workers to Restaurant and BeachBar, leaving Reception empty. Unlocking Pool or Bungalows adds its worker on that building and keeps the previous empty building empty. There are always two/three/four workers for three/four/five unlocked buildings.
+- `SaveSystem.Deserialize` repairs missing, duplicate, locked or excess assignments while preserving valid assignments, currencies, levels and wave progress. Legacy worker counts are reconciled with the prototype rule. Transfers use the existing save mechanism.
+- `GameConfig.unstaffedUtilization` defaults to `0.33`; staffed buildings run at `1.0`. `BuildingView.ServiceSeconds` combines this with the existing boost. `GuestManager` reads the effective duration every frame, so moving a worker changes ongoing service immediately without resetting progress.
+- `StaffAllocationPanel` builds uGUI/TMP controls using the sprites already assigned to `BuildingUpgradePanel`. No prefab, scene, input-system or package changes are needed.
