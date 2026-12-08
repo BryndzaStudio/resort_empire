@@ -127,7 +127,7 @@ Click inside the Game view before using the controls.
 - `Assets/Prefabs/UI/SettingsPanel.prefab` má vlastný Canvas (Overlay, `sortingOrder` 200, nad `BuildingUpgradePanel` so 100). `SettingsButton` ho vytvorí z prefabu (serialized `Panel Prefab`, bez `Resources.Load`) pri prvom otvorení, potom ho len zapína a vypína. Stmavené pozadie zachytáva kliky (nedá sa ťuknúť na budovy) a ťuknutím naň sa panel zavrie. Hra pod panelom beží ďalej.
 - Panel má dva nezávislé prepínače: `Zvuky` a `Hudba` (zapnuté = `state_ok`, vypnuté = stlmený obrázok a text `Vyp`).
 - `GameAudioSettings` (statická trieda) drží `SoundMuted` a `MusicMuted` a udalosť `Changed`. Ukladá sa cez `PlayerPrefs` (`settings.soundMuted`, `settings.musicMuted`) pri každej zmene, nie do `GameState` ani `resort_save.json`. Názov nie je `AudioSettings`, lebo ten patrí Unity.
-- Projekt zatiaľ neobsahuje žiadny zvuk ani audio súbory. Pridané je len nastavenie a napojenie.
+- Hudba a zvuky sú v `Assets/Audio` (BRYN-17, BRYN-31, BRYN-53, pozri sekciu Hudba a zvuky).
 
 ### Ako napojiť vlastný zvuk
 1. Pridaj `AudioSource` s tvojím zvukom alebo hudbou.
@@ -152,6 +152,28 @@ Click inside the Game view before using the controls.
 - Nezáleží na tom, čo personál zmenilo (presun personálu BRYN-33/34, nový pracovník, kláves `W` v `GameStateTester`). Stačí, aby to bolo vidieť v `GameState.IsStaffed`.
 - BRYN-40: nový člen personálu sa objaví v novej budove. Pri odomknutí budovy `GameState.ActivateBuilding` pridá pracovníka priamo do nej (ostatné priradenia sa nemenia). `BuildingView` zistí, že sa budova práve zmenila zo staveniska na hotovú a dostala pracovníka, a namiesto `+1 personál` ukáže `Nový personál!`.
 - BRYN-91: zmena sa zobrazí do 100 ms. Text je vytvorený vopred a len sa zapne v tom istom frame, v ktorom `BuildingView` zmenu zistí (kontroluje ju každý frame, takže najneskôr o 1 frame). Na konci frame sa do Console vypíše `BRYN-91: ... zobrazený za X ms`, nad 100 ms varovanie.
+
+## Hudba a zvuky (BRYN-17, BRYN-31, BRYN-53)
+
+- Objekt `GameAudio` v `SampleScene` má komponenty `MusicPlayer` a `SoundEffects`. Skladby a zvuk sa priraďujú v Inspectore.
+- BRYN-17: mimo vlny (pred prvou vlnou a medzi vlnami) hrá v slučke pokojná hudba `Assets/Audio/Music/music_relax.mp3`.
+- BRYN-53: počas vlny (`WaveManager.IsWaveRunning`) hrá živšia hudba `Assets/Audio/Music/music_wave.mp3`. Pri štarte vlny sa skladby plynulo prelnú (`Crossfade Seconds`, 2 s), po skončení vlny späť. Obe skladby hrajú stále a menia sa len hlasitosti: pokojná po vlne pokračuje, živšia začne pri každej vlne od začiatku.
+- BRYN-31: po úspešnom upgrade budovy `BuildingUpgradePanel` vyvolá statickú udalosť `BuildingUpgraded(budova)` a `SoundEffects` prehrá `Assets/Audio/Sfx/upgrade_sound.mp3`.
+- Hudba aj zvuky rešpektujú prepínače v Nastaveniach (BRYN-18): `MusicPlayer` a `SoundEffects` si pre každý `AudioSource` pridajú `AudioChannel` (`Music` / `Sound`).
+- Hudba má v nastaveniach importu `Load Type = Streaming`, aby sa celá skladba nenačítavala do pamäte.
+- Autori (Pixabay, Pixabay Content License, uvedenie autora nie je povinné): `music_relax.mp3` – Music and Wallpaper: „Hawai Tropical Music Background“; `music_wave.mp3` – Vadim Makes Sound: „Atlas Kenya“; `upgrade_sound.mp3` – Pixabay.
+
+## Zvýraznenie boostnutej budovy (BRYN-32)
+
+- Kým je budova boostnutá (BRYN-72, do konca vlny), za ňou pulzuje zlatá žiara a budova sa v rovnakom rytme zafarbí do zlatista. Po skončení boostu sa vráti do pôvodného vzhľadu.
+- Veľkosť žiary závisí od levelu budovy: level 1 = o 45 % väčšia ako obrázok budovy, level 2 = o 60 %, level 3 = o 75 %. Keďže sa počíta z obrázka, väčšia budova má aj väčšiu žiaru.
+- `BoostHighlight` si pridáva `BuildingView` sám v `Awake`, prefab ani scéna sa nemenia. Žiara je mäkký kruh vytvorený v kóde, vycentrovaný na obrázok budovy. Vzhľad (rýchlosť pulzu, veľkosti podľa levelu, farby) sa dolaďuje konštantami na začiatku `BoostHighlight.cs`.
+
+## Odporúčanie upgradu po vlne (BRYN-55)
+
+- Po každej vlne `ResultScreen` pod stĺpcami „Čo vyšlo“ / „Čo treba vylepšiť“ zobrazí `Odporúčanie: ...` z `UpgradeAdvisor`.
+- Návrh sa týka najdlhšieho bottlenecku (budova s najdlhším priemerným čakaním spomedzi bottleneckov z BRYN-83/84). Poradie: bez personálu → presunúť tam pracovníka (zadarmo); inak, ak nie je na max. leveli → vylepšiť na ďalší level s cenou (a koľko mincí chýba, počíta sa už s odmenou za vlnu); na max. leveli → použiť boost v ďalšej vlne.
+- Bez bottlenecku: „Všade sa čakalo krátko – zatiaľ netreba nič vylepšovať.“ (slovo bottleneck sa hráčovi nezobrazuje).
 
 ## Current limitations
 

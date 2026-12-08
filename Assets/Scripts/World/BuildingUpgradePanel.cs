@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -7,9 +8,19 @@ using UnityEngine.UI;
 // Upgrade je okamžitý: zvýši level, odpočíta mince a uloží hru. Obrázok a kapacitu budovy
 // prepne BuildingView sám, mince v HUD prepíše TopBarHud.
 // Skript patrí na prázdny objekt UpgradePanel v scéne. UI sa vytvára v kóde, HUD prefaby sa nemenia.
+// BRYN-31: po úspešnom upgrade vyvolá udalosť BuildingUpgraded (napr. pre zvukový efekt).
 public class BuildingUpgradePanel : MonoBehaviour
 {
     public static BuildingUpgradePanel Instance { get; private set; }
+
+    // BRYN-31: budova bola práve vylepšená (level je už nový).
+    public static event Action<BuildingState> BuildingUpgraded;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetEvents()
+    {
+        BuildingUpgraded = null;
+    }
 
     [Header("Sprity z Assets/Art/ui (nepovinné, bez nich sa použijú farby)")]
     [SerializeField] private Sprite panelSprite;   // popup_panel
@@ -222,6 +233,7 @@ public class BuildingUpgradePanel : MonoBehaviour
         GameManager.Instance.CurrentState.coins -= BuildingState.UpgradeCost(building.level);
         building.level++;
         GameManager.Instance.SaveGame();
+        BuildingUpgraded?.Invoke(building); // BRYN-31
         Refresh();
     }
     // BRYN-72: Activate a speed boost for the selected building.

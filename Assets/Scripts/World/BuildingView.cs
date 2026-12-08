@@ -95,6 +95,9 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         spriteRenderer = GetComponent<SpriteRenderer>();
         clickArea = gameObject.AddComponent<BoxCollider2D>();
         CreateCapacityBadge();
+
+        // BRYN-32: zlatá pulzujúca žiara, kým je budova boostnutá.
+        gameObject.AddComponent<BoostHighlight>().Init(this, spriteRenderer);
     }
 
     // BRYN-24: ťuknutie na budovu otvorí panel s vylepšením.
