@@ -10,6 +10,7 @@ using UnityEngine.UI;
 // Tlačidlo Pokračovať obrazovku zavrie a vyvolá WaveEvents.ResultScreenClosed (WaveManager potom odomkne Start Wave).
 // Tlačidlo Pokračovať vyzerá rovnako ako Start Wave: obrázok a farby pri kliknutí si zoberie z neho.
 // BRYN-80: hodnotenie vlny 1 – 5 hviezdičiek a priemerná spokojnosť hostí (BRYN-81).
+// BRYN-55: pod stĺpcami je odporúčanie najbližšieho upgradu (UpgradeAdvisor).
 // BRYN-83: časť "Čo vyšlo" – budovy, ktoré neboli bottleneck. BRYN-84: časť "Čo treba vylepšiť" – bottlenecky.
 public class ResultScreen : MonoBehaviour
 {
@@ -45,6 +46,7 @@ public class ResultScreen : MonoBehaviour
     private static readonly Color PanelColor = new Color(0.98f, 0.93f, 0.80f, 1f);
     private static readonly Color ButtonColor = new Color(0.16f, 0.62f, 0.56f, 1f);
     private static readonly Color DarkText = new Color(0.25f, 0.16f, 0.08f, 1f);
+    private static readonly Color SuggestionColor = new Color(0.1f, 0.35f, 0.6f, 1f); // BRYN-55
 
     private GameObject screen;
     private TextMeshProUGUI titleText;
@@ -52,6 +54,7 @@ public class ResultScreen : MonoBehaviour
     private TextMeshProUGUI detailsText;
     private TextMeshProUGUI goodText;
     private TextMeshProUGUI badText;
+    private TextMeshProUGUI suggestionText; // BRYN-55
     private readonly Image[] starImages = new Image[5];
     private Button continueButton;
 
@@ -104,6 +107,11 @@ public class ResultScreen : MonoBehaviour
         // BRYN-83/84: budovy bez bottlenecku a s bottleneckom.
         goodText.text = BuildingList(result, false);
         badText.text = BuildingList(result, true);
+
+        // BRYN-55: návrh najbližšieho upgradu podľa najdlhšieho bottlenecku.
+        GameManager manager = GameManager.Instance;
+        string suggestion = UpgradeAdvisor.Suggest(result, manager != null ? manager.CurrentState : null);
+        suggestionText.text = string.IsNullOrEmpty(suggestion) ? string.Empty : "Odporúčanie: " + suggestion;
 
         screen.transform.SetAsLastSibling(); // navrch nad ostatné UI
         screen.SetActive(true);
@@ -220,6 +228,14 @@ public class ResultScreen : MonoBehaviour
         BuildSection(panel.transform, "Čo vyšlo", GoodColor, -255f, out goodText);
         BuildSection(panel.transform, "Čo treba vylepšiť", BadColor, 255f, out badText);
 
+        // BRYN-55: odporúčanie pod stĺpcami, nad tlačidlom.
+        suggestionText = CreateText("Suggestion", panel.transform, 30f, FontStyles.Bold);
+        suggestionText.color = SuggestionColor;
+        suggestionText.enableAutoSizing = true;
+        suggestionText.fontSizeMin = 20f;
+        suggestionText.fontSizeMax = 30f;
+        Place(suggestionText.rectTransform, new Vector2(0f, -210f), new Vector2(1000f, 60f));
+
         BuildContinueButton(panel.transform);
     }
 
@@ -275,7 +291,7 @@ public class ResultScreen : MonoBehaviour
         list.enableAutoSizing = true;
         list.fontSizeMin = 20f;
         list.fontSizeMax = 30f;
-        Place(list.rectTransform, new Vector2(x, -95f), new Vector2(470f, 220f));
+        Place(list.rectTransform, new Vector2(x, -75f), new Vector2(470f, 180f));
     }
 
     // BRYN-80: biela 5-cípa hviezdička (farbí sa cez Image.color). Kreslí sa v kóde, ako kruh v BuildingView.
