@@ -23,19 +23,10 @@ public static class GuestNeedAssigner
                 continue;
             }
 
-            switch (building.type)
+            // BRYN-42: potrebu určuje mapa v GuestNeeds, tu sa berú len aktívne budovy.
+            if (GuestNeeds.TryGetNeed(building.type, out GuestNeed buildingNeed))
             {
-                case BuildingType.Restaurant:
-                    AddUnique(availableNeeds, GuestNeed.Food);
-                    break;
-
-                case BuildingType.BeachBar:
-                    AddUnique(availableNeeds, GuestNeed.Drink);
-                    break;
-
-                case BuildingType.Reception:
-                    AddUnique(availableNeeds, GuestNeed.Room);
-                    break;
+                AddUnique(availableNeeds, buildingNeed);
             }
         }
 
