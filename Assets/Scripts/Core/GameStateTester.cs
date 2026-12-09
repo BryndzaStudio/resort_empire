@@ -3,6 +3,7 @@ using UnityEngine;
 
 public class GameStateTester : MonoBehaviour
 {
+#if UNITY_EDITOR
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.C))
@@ -92,4 +93,5 @@ public class GameStateTester : MonoBehaviour
             }
         }
     }
+#endif
 }
