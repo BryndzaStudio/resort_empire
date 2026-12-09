@@ -12,7 +12,7 @@ public class BoatController : MonoBehaviour
     [SerializeField] private GuestController guestPrefab;
     [SerializeField] private Sprite[] guestSprites;
     [Range(1, 3)][SerializeField] private int arrivingGuests = 2;   // koľko hostí vystúpi z lode (mimo vlny; počas vlny určuje WaveManager)
-    [Range(1, 3)][SerializeField] private int departingGuests = 2;  // koľko hostí nastúpi na loď
+    [Range(1, 3)][SerializeField] private int departingGuests = 2;  // decorative guests in non-wave mode only
     [SerializeField] private float guestInterval = 0.8f;   // odstup medzi hosťami (s)
     [SerializeField] private float guestSpeed = 2f;        // rýchlosť chôdze po móle
     [SerializeField] private Vector2 guestBoardOffset = new Vector2(0.6f, 0.9f); // kde na lodi hosť nastupuje/vystupuje (od stredu lode, smerom k móle)
@@ -56,6 +56,9 @@ public class BoatController : MonoBehaviour
     private bool running;
     // BRYN-52: ďalšia vlna bola spustená, kým loď ešte odchádzala z predošlej. Loď ju odplaví hneď potom.
     private bool waveQueued;
+    private int pendingDepartures;
+    private bool departuresReady;
+    private ResultScreen resultScreen;
     // Hostia na móle. Po príchode pokračujú k budovám bez toho, aby blokovali loď.
     private readonly List<GuestController> guests = new List<GuestController>();
 
@@ -74,6 +77,7 @@ public class BoatController : MonoBehaviour
         offscreenStart = OffscreenPoint(dockPosition, -approachDirection);
         offscreenExit = OffscreenPoint(dockPosition, approachDirection);
         ready = true;
+        resultScreen = FindAnyObjectByType<ResultScreen>();
 
         if (startOnWaveRequest)
         {
@@ -92,6 +96,8 @@ public class BoatController : MonoBehaviour
         if (startOnWaveRequest)
         {
             WaveEvents.StartWaveRequested += OnStartWaveRequested;
+            WaveEvents.WaveFinished += OnWaveFinished;
+            WaveEvents.ResultScreenClosed += OnResultScreenClosed;
             if (ready)
             {
                 transform.position = offscreenStart;
@@ -107,9 +113,17 @@ public class BoatController : MonoBehaviour
     private void OnDisable()
     {
         WaveEvents.StartWaveRequested -= OnStartWaveRequested;
+        WaveEvents.WaveFinished -= OnWaveFinished;
+        WaveEvents.ResultScreenClosed -= OnResultScreenClosed;
         StopAllCoroutines();
         running = false;
         waveQueued = false;
+        pendingDepartures = 0;
+        departuresReady = false;
+        // Only pier travellers belong to this animation; arrived guests belong to GuestManager.
+        foreach (GuestController guest in guests)
+            if (guest != null && !guest.HasFinishedPierJourney) Destroy(guest.gameObject);
+        guests.Clear();
     }
 
     private void OnDestroy()
@@ -120,29 +134,44 @@ public class BoatController : MonoBehaviour
     // BRYN-49/94: handler kliknutia. Nič ťažké: len spustí cyklus, prvý pohyb lode sa vykoná hneď.
     private void OnStartWaveRequested()
     {
-        if (!ready)
-        {
-            return;
-        }
+        waveQueued = true;
+        TryStartTrips();
+    }
 
-        // BRYN-52: vlna končí, keď sú hostia na ostrove, ale loď ešte odváža odchádzajúcich hostí.
-        // Ak hráč medzitým spustí ďalšiu vlnu, loď ju neignoruje, ale spraví ju hneď po návrate.
-        if (running)
-        {
-            waveQueued = true;
-            return;
-        }
+    private void OnWaveFinished(WaveResult result)
+    {
+        pendingDepartures = result.unhappyDepartures;
+        departuresReady = resultScreen == null || !resultScreen.isActiveAndEnabled;
+        TryStartTrips();
+    }
 
+    private void OnResultScreenClosed()
+    {
+        departuresReady = true;
+        TryStartTrips();
+    }
+
+    private void TryStartTrips()
+    {
+        if (!ready || running || (!waveQueued && !(departuresReady && pendingDepartures > 0))) return;
         running = true;
         StartCoroutine(WaveRoutine());
     }
 
-    // Jeden cyklus pre vlnu. Potom loď ostane mimo záberu a čaká.
-    // BRYN-50: počet hostí a rovnomerný odstup medzi nimi určuje WaveManager (ak je v scéne).
+    // BRYN-85: one ship handles both trips, including a new wave requested during boarding.
     private IEnumerator WaveRoutine()
     {
-        do
+        while (waveQueued || (departuresReady && pendingDepartures > 0))
         {
+            if (departuresReady && pendingDepartures > 0)
+            {
+                int departingCount = pendingDepartures;
+                pendingDepartures = 0; // Consume once, even if Continue is raised again.
+                departuresReady = false;
+                yield return DepartureRoutine(departingCount);
+                continue;
+            }
+
             waveQueued = false;
 
             int count = arrivingGuests;
@@ -156,9 +185,18 @@ public class BoatController : MonoBehaviour
 
             yield return RunCycle(count, interval);
         }
-        while (waveQueued);
 
         running = false;
+    }
+
+    private IEnumerator DepartureRoutine(int count)
+    {
+        transform.position = offscreenStart;
+        yield return MoveTo(dockPosition);
+        yield return new WaitForSeconds(dockPause);
+        yield return SendGuests(count, true, guestInterval);
+        yield return new WaitForSeconds(dockPause);
+        yield return MoveTo(offscreenExit);
     }
 
     // Jeden cyklus: loď priplaví, hostia vystúpia, hostia nastúpia, loď odpláva, pauza a znova.
@@ -182,8 +220,12 @@ public class BoatController : MonoBehaviour
         yield return SendGuests(arrivingCount, false, arrivingInterval);
         yield return new WaitForSeconds(dockPause);
 
-        yield return SendGuests(departingGuests, true, guestInterval);
-        yield return new WaitForSeconds(dockPause);
+        // Wave departures are feedback from the completed result, never mid-wave decoration.
+        if (!startOnWaveRequest)
+        {
+            yield return SendGuests(departingGuests, true, guestInterval);
+            yield return new WaitForSeconds(dockPause);
+        }
 
         yield return MoveTo(offscreenExit);
     }
@@ -202,7 +244,10 @@ public class BoatController : MonoBehaviour
     // Sprity sa miešajú, takže v jednej skupine sa neopakuje ten istý hosť (kým sú k dispozícii).
     private IEnumerator SendGuests(int count, bool departing, float interval)
     {
+        // Cosmetic departures must not advance the random sequence used for future guest needs.
+        Random.State randomState = Random.state;
         List<Sprite> sprites = ShuffledSprites();
+        if (departing && startOnWaveRequest) Random.state = randomState;
 
         for (int i = 0; i < count; i++)
         {
@@ -236,6 +281,11 @@ public class BoatController : MonoBehaviour
 
         GuestController guest = Instantiate(guestPrefab, spawnPoint, Quaternion.identity);
         guest.Setup(sprite, path, guestSpeed, departing);
+        if (departing && startOnWaveRequest)
+        {
+            GuestNeedIcon icon = guest.GetComponent<GuestNeedIcon>();
+            if (icon != null) icon.ShowUnhappy();
+        }
 
         // BRYN-43: Assign a need and show its icon when the guest spawns.
         // Departing guests do not receive new needs.
@@ -265,6 +315,7 @@ public class BoatController : MonoBehaviour
         float interval = WaveManager.Instance != null ? WaveManager.Instance.ArrivalInterval : guestInterval;
         yield return RunCycle(remainingGuests, interval);
         running = false;
+        TryStartTrips();
     }
 
     // BRYN-51: vytvorí hosťa, ktorý už bol na ostrove (z uloženej vlny). Po móle nejde, rovno pokračuje.
