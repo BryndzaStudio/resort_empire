@@ -40,14 +40,47 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
     private int shownActive = -1;
     private bool flipSprite;
 
-    // BRYN-22: budova bez obsluhy je stmavená (shownDimmed: -1 = ešte nič, 0 = normálna, 1 = stmavená).
-    private static readonly Color UnstaffedColor = new Color(0.45f, 0.45f, 0.5f, 1f);
-    private int shownDimmed = -1;
+    // BRYN-22: obsluha budovy sa ukazuje odznakom s pracovníkom vľavo od čísla kapacity.
+    // Obsluhovaná budova ho má farebný, budova bez obsluhy tmavý (prázdne miesto). Samotná budova sa nemení.
+    // Obrázok sa priraďuje v prefabe Building (badge_worker z Assets/Art/ui).
+    [SerializeField] private Sprite workerBadgeSprite;
+    private const float WorkerBadgeDiameter = 1.6f;                       // priemer odznaku s pracovníkom
+    private static readonly Vector2 WorkerBadgeOffset = new Vector2(-1.95f, 0f); // posun od odznaku s kapacitou
+    private static readonly Color NoWorkerColor = new Color(0.2f, 0.2f, 0.2f, 0.7f);
+    private SpriteRenderer workerBadge;
+    private int shownStaffed = -1;
+
+    // BRYN-37: "+1 personál" / "-1 personál" nad odznakom pri zmene obsluhy.
+    private const float StaffChangeOffsetY = 1.3f;
+    private StaffChangeIndicator staffChange;
+
+    // BRYN-40: budova sa práve odomkla (stavenisko -> hotová), jej pracovník je nový člen personálu.
+    private const string NewStaffLabel = "Nový personál!";
+    private bool justActivated;
 
     // Typ budovy, ktorú tento objekt zobrazuje.
     public BuildingType Type { get; private set; }
     public BuildingState State => state;
-    public float ServiceSeconds { get; private set; } = 10f;
+
+    private float baseServiceSeconds = 10f;
+    private bool isBoostActive;
+
+    public bool IsBoostActive => isBoostActive;
+
+    // Read staffing every frame so transfers affect services already in progress.
+    // BRYN-72: the existing boost still halves the effective service time.
+    public float ServiceSeconds
+    {
+        get
+        {
+            GameManager manager = GameManager.Instance;
+            bool staffed = manager != null && manager.CurrentState != null && manager.CurrentState.IsStaffed(state);
+            float emptyRate = manager != null && manager.Config != null ? manager.Config.unstaffedUtilization : 0.33f;
+            float utilization = staffed ? 1f : Mathf.Clamp(emptyRate, 0.01f, 1f);
+            return baseServiceSeconds * (isBoostActive ? 0.5f : 1f) / utilization;
+        }
+    }
+
     private Vector2 guestEntranceOffset;
     private Vector2 guestQueueStep;
     public Vector3 GuestEntrancePosition => transform.position + (Vector3)guestEntranceOffset;
@@ -62,6 +95,9 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         spriteRenderer = GetComponent<SpriteRenderer>();
         clickArea = gameObject.AddComponent<BoxCollider2D>();
         CreateCapacityBadge();
+
+        // BRYN-32: zlatá pulzujúca žiara, kým je budova boostnutá.
+        gameObject.AddComponent<BoostHighlight>().Init(this, spriteRenderer);
     }
 
     // BRYN-24: ťuknutie na budovu otvorí panel s vylepšením.
@@ -74,11 +110,86 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
             return;
         }
 
-        // Na stavenisko sa nedá ťuknúť (nemá ani oblasť ťuknutia).
         if (state != null && state.isActive)
         {
-            BuildingUpgradePanel.Instance.Show(state);
+            BuildingUpgradePanel.Instance.Show(state, this);
         }
+        else
+        {
+            // BRYN-26/27: ťuknutie na stavenisko otvorí panel na odomknutie budovy.
+            BuildingUnlockPanel.Show(state);
+        }
+    }
+    private void OnEnable()
+    {
+        WaveEvents.WaveFinished += OnWaveFinished;
+    }
+
+    private void OnDisable()
+    {
+        WaveEvents.WaveFinished -= OnWaveFinished;
+    }
+
+    // BRYN-72: Cost comes from the shared GameConfig.
+    public int BoostEnergyCost
+    {
+        get
+        {
+            GameManager manager = GameManager.Instance;
+
+            if (manager != null && manager.Config != null)
+                return Mathf.Max(0, manager.Config.buildingBoostEnergyCost);
+
+            return 10; // Fallback cost
+        }
+    }
+
+    // Check whether this building can currently be boosted.
+    public bool CanActivateBoost
+    {
+        get
+        {
+            GameManager manager = GameManager.Instance;
+            WaveManager wave = WaveManager.Instance;
+
+            return state != null
+                && state.isActive
+                && !isBoostActive
+                && wave != null
+                && wave.IsWaveRunning
+                && manager != null
+                && manager.CurrentState != null
+                && manager.CurrentState.energy >= BoostEnergyCost;
+        }
+    }
+
+    // Spend energy and activate the boost for this building.
+    public bool TryActivateBoost()
+    {
+        if (!CanActivateBoost)
+            return false;
+
+        GameManager manager = GameManager.Instance;
+        int cost = BoostEnergyCost;
+
+        manager.CurrentState.energy -= cost;
+        isBoostActive = true;
+
+        manager.SaveGame();
+
+        Debug.Log(
+            $"BRYN-72: Boost activated for {Type} | " +
+            $"Cost: {cost} energy | " +
+            $"Service time: {ServiceSeconds:0.0}s"
+        );
+
+        return true;
+    }
+
+    // Remove the temporary speed boost after the wave.
+    private void OnWaveFinished(WaveResult result)
+    {
+        isBoostActive = false;
     }
 
     // Oblasť ťuknutia = obrázok budovy. Prepočíta sa pri každej zmene obrázka.
@@ -113,7 +224,8 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         state = GameManager.Instance.CurrentState.buildings.Find(b => b.type == type);
         levelSprites = sprites != null && sprites.Length > 0 ? sprites : new[] { sprite };
         constructionSprite = construction;
-        ServiceSeconds = serviceSeconds > 0f ? serviceSeconds : 10f;
+        baseServiceSeconds = serviceSeconds > 0f ? serviceSeconds : 10f;
+        isBoostActive = false;
         guestEntranceOffset = entranceOffset ?? new Vector2(0f, 0.1f);
         guestQueueStep = queueStep ?? new Vector2(1.25f, -0.65f);
         if (state != null)
@@ -144,31 +256,46 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         UpdateStaffedLook();
     }
 
-    // BRYN-22: Dokončená budova bez obsluhy je stmavená, obsluhovaná aj stavenisko majú normálnu farbu.
+    // BRYN-22: Odznak s pracovníkom je farebný, ak je budova obsluhovaná, inak tmavý.
     private void UpdateStaffedLook()
     {
+        // BRYN-40: príznak platí len v tom frame, keď sa budova odomkla.
+        bool activatedNow = justActivated;
+        justActivated = false;
+
         GameManager manager = GameManager.Instance;
-        if (manager == null || manager.CurrentState == null)
+        if (workerBadge == null || manager == null || manager.CurrentState == null)
         {
             return;
         }
 
-        bool dimmed = state.isActive && !manager.CurrentState.IsStaffed(state);
-        int value = dimmed ? 1 : 0;
-        if (value == shownDimmed)
+        bool staffed = state.isActive && manager.CurrentState.IsStaffed(state);
+        int value = staffed ? 1 : 0;
+        if (value == shownStaffed)
         {
             return;
         }
 
-        shownDimmed = value;
-        spriteRenderer.color = dimmed ? UnstaffedColor : Color.white;
+        int previous = shownStaffed;
+        shownStaffed = value;
+        workerBadge.color = staffed ? Color.white : NoWorkerColor;
+
+        // BRYN-37/91: pri zmene (nie pri prvom zobrazení) ukážeme, či personál pribudol alebo ubudol.
+        // BRYN-40: ak sa budova práve odomkla a dostala pracovníka, je to nový člen personálu.
+        if (previous != -1 && staffChange != null)
+        {
+            string label = staffed && activatedNow ? NewStaffLabel : null;
+            staffChange.Show(staffed, workerBadge.transform.position + Vector3.up * StaffChangeOffsetY, label);
+        }
     }
 
     // BRYN-21: Dokončená budova (isActive) sa zobrazí podľa levelu (BRYN-25), nedokončená ako stavenisko.
-    // Stavenisko nemá odznak s kapacitou ani oblasť ťuknutia a nie je zaregistrované u hostí.
+    // Stavenisko nemá odznak s kapacitou a nie je zaregistrované u hostí; ťuknutím sa otvorí odomknutie (BRYN-26).
     private void ShowVisual()
     {
         bool active = state.isActive;
+        // BRYN-40: zmena zo staveniska na hotovú budovu počas hry (nie prvé zobrazenie).
+        justActivated = active && shownActive == 0;
         shownActive = active ? 1 : 0;
         shownLevel = state.level;
 
@@ -177,9 +304,13 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         // Zrkadlí sa len hotová budova, stavenisko ostáva v pôvodnom smere.
         spriteRenderer.flipX = active && flipSprite;
         spriteRenderer.enabled = sprite != null;
-        clickArea.enabled = active && sprite != null;
+        clickArea.enabled = sprite != null; // BRYN-26: ťuknúť sa dá aj na stavenisko
         badge.gameObject.SetActive(active);
         capacityText.gameObject.SetActive(active);
+        if (workerBadge != null)
+        {
+            workerBadge.gameObject.SetActive(active);
+        }
 
         if (sprite != null)
         {
@@ -217,6 +348,12 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
             Vector3 badgePosition = new Vector3(bounds.center.x, bounds.max.y + CapacityOffsetY, transform.position.z);
             badge.position = badgePosition;
             capacityText.transform.position = badgePosition;
+        }
+
+        // Odznak s pracovníkom je vždy vedľa odznaku s kapacitou.
+        if (workerBadge != null)
+        {
+            workerBadge.transform.position = badge.position + (Vector3)WorkerBadgeOffset;
         }
     }
 
@@ -263,6 +400,22 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         capacityText.outlineWidth = OutlineWidth;
         capacityText.outlineColor = Color.black;
         capacityText.sortingOrder = TextSortingOrder;
+
+        // BRYN-22: odznak s pracovníkom (len ak je priradený obrázok).
+        if (workerBadgeSprite != null)
+        {
+            GameObject workerObject = new GameObject("WorkerBadge");
+            workerObject.transform.SetParent(transform, false);
+            workerObject.transform.localScale = compensation * (WorkerBadgeDiameter / workerBadgeSprite.bounds.size.x);
+
+            workerBadge = workerObject.AddComponent<SpriteRenderer>();
+            workerBadge.sprite = workerBadgeSprite;
+            workerBadge.sortingOrder = BadgeSortingOrder;
+
+            // BRYN-37: text o zmene personálu, navrch nad odznakmi.
+            staffChange = gameObject.AddComponent<StaffChangeIndicator>();
+            staffChange.Init(compensation, TextSortingOrder + 1);
+        }
     }
 
     // Jednoduchý biely kruh s vyhladenou hranou, veľký presne 1 jednotku.

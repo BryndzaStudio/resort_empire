@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -7,9 +8,19 @@ using UnityEngine.UI;
 // Upgrade je okamžitý: zvýši level, odpočíta mince a uloží hru. Obrázok a kapacitu budovy
 // prepne BuildingView sám, mince v HUD prepíše TopBarHud.
 // Skript patrí na prázdny objekt UpgradePanel v scéne. UI sa vytvára v kóde, HUD prefaby sa nemenia.
+// BRYN-31: po úspešnom upgrade vyvolá udalosť BuildingUpgraded (napr. pre zvukový efekt).
 public class BuildingUpgradePanel : MonoBehaviour
 {
     public static BuildingUpgradePanel Instance { get; private set; }
+
+    // BRYN-31: budova bola práve vylepšená (level je už nový).
+    public static event Action<BuildingState> BuildingUpgraded;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetEvents()
+    {
+        BuildingUpgraded = null;
+    }
 
     [Header("Sprity z Assets/Art/ui (nepovinné, bez nich sa použijú farby)")]
     [SerializeField] private Sprite panelSprite;   // popup_panel
@@ -17,8 +28,14 @@ public class BuildingUpgradePanel : MonoBehaviour
     [SerializeField] private Sprite closeSprite;   // btn_close
     [SerializeField] private Sprite coinSprite;    // icon_coin (Assets/Art/horny-panel), zobrazí sa pri cene
 
+    // BRYN-27: sprity využíva aj BuildingUnlockPanel.
+    public Sprite PanelSprite => panelSprite;
+    public Sprite ButtonSprite => buttonSprite;
+    public Sprite CloseSprite => closeSprite;
+    public Sprite CoinSprite => coinSprite;
+
     // Vzhľad na ladenie (referenčné rozlíšenie 1920x1080).
-    private static readonly Vector2 PanelSize = new Vector2(520f, 663f);
+    private static readonly Vector2 PanelSize = new Vector2(600f, 860f);
     private static readonly Color TextColor = new Color(0.35f, 0.2f, 0.08f);
     private static readonly Color WarningColor = new Color(0.75f, 0.15f, 0.1f);
 
@@ -30,7 +47,14 @@ public class BuildingUpgradePanel : MonoBehaviour
     private TMP_Text costText;
     private Image coinImage;
     private Button upgradeButton;
+    private Button boostButton;
+    private TMP_Text boostButtonText;
+    private TMP_Text boostReasonText;
+    private Button staffButton;
+    private TMP_Text staffButtonText;
+
     private BuildingState building;
+    private BuildingView selectedView;
 
     private void Awake()
     {
@@ -63,9 +87,12 @@ public class BuildingUpgradePanel : MonoBehaviour
         }
     }
 
-    public void Show(BuildingState state)
+
+    public void Show(BuildingState state, BuildingView view = null)
     {
         building = state;
+        selectedView = view;
+
         root.SetActive(true);
         Refresh();
     }
@@ -73,8 +100,10 @@ public class BuildingUpgradePanel : MonoBehaviour
     public void Hide()
     {
         building = null;
+        selectedView = null;
         root.SetActive(false);
     }
+
 
     // Kým je panel otvorený, stále sleduje mince a vlnu (napr. vlna sa môže spustiť, kým je panel otvorený).
     private void Update()
@@ -97,6 +126,8 @@ public class BuildingUpgradePanel : MonoBehaviour
 
         // BRYN-112: personál budovy (obsluhovaná / bez obsluhy) ako tretí riadok.
         string staff = GameManager.Instance.CurrentState.IsStaffed(building) ? "Personál: obsluhovaná" : "Personál: bez obsluhy";
+        staffButton.interactable = building.isActive && GameManager.Instance.CanTransferStaff;
+        staffButtonText.text = GameManager.Instance.CanTransferStaff ? "Presunúť personál" : "Personál (pauza)";
 
         // Na maxime nie je cena ani minca, preto text tlačidla zaberie celú šírku (inak pôvodné ukotvenie 0.05 - 0.55).
         RectTransform buttonTextRect = (RectTransform)buttonText.transform;
@@ -122,6 +153,47 @@ public class BuildingUpgradePanel : MonoBehaviour
 
         reasonText.text = reason;
         upgradeButton.interactable = canUpgrade;
+
+
+        // BRYN-72: Update the boost button and its availability.
+        bool canBoost = selectedView != null
+            && selectedView.CanActivateBoost;
+
+        boostButton.interactable = canBoost;
+
+        if (selectedView == null)
+        {
+            boostButtonText.text = "Boost nedostupný";
+            boostReasonText.text = "";
+        }
+        else
+        {
+            int energyCost = selectedView.BoostEnergyCost;
+
+            boostButtonText.text = selectedView.IsBoostActive
+                ? "Boost aktívny"
+                : $"Boost -50 % ({energyCost} energie)";
+
+            if (selectedView.IsBoostActive)
+            {
+                boostReasonText.text = "Boost už je aktívny.";
+            }
+            else if (WaveManager.Instance == null ||
+                     !WaveManager.Instance.IsWaveRunning)
+            {
+                boostReasonText.text = "Dostupné iba počas vlny.";
+            }
+            else if (GameManager.Instance.CurrentState.energy < energyCost)
+            {
+                boostReasonText.text = "Nedostatok energie.";
+            }
+            else
+            {
+                boostReasonText.text =
+                    "Obsluha 2x rýchlejšia do konca vlny.";
+            }
+        }
+
     }
 
     // Upgrade je možný len ak budova nie je na maximálnom leveli, nebeží vlna a je dosť mincí.
@@ -161,9 +233,18 @@ public class BuildingUpgradePanel : MonoBehaviour
         GameManager.Instance.CurrentState.coins -= BuildingState.UpgradeCost(building.level);
         building.level++;
         GameManager.Instance.SaveGame();
+        BuildingUpgraded?.Invoke(building); // BRYN-31
         Refresh();
     }
+    // BRYN-72: Activate a speed boost for the selected building.
+    private void Boost()
+    {
+        if (selectedView == null)
+            return;
 
+        if (selectedView.TryActivateBoost())
+            Refresh();
+    }
     private static string DisplayName(BuildingType type)
     {
         return type switch
@@ -173,6 +254,14 @@ public class BuildingUpgradePanel : MonoBehaviour
             BuildingType.Reception => "Recepcia",
             _ => type.ToString()
         };
+    }
+
+    private void ShowStaff()
+    {
+        if (building == null || !GameManager.Instance.CanTransferStaff) return;
+        BuildingState selected = building;
+        Hide();
+        StaffAllocationPanel.Show(selected);
     }
 
     // --- Vytvorenie UI v kóde ---
@@ -202,11 +291,26 @@ public class BuildingUpgradePanel : MonoBehaviour
         ((RectTransform)panel.transform).sizeDelta = PanelSize;
 
         titleText = NewText("Title", panel.transform, 40f, TextColor, new Vector2(0.25f, 0.87f), new Vector2(0.75f, 0.97f));
-        infoText = NewText("Info", panel.transform, 34f, TextColor, new Vector2(0.12f, 0.5f), new Vector2(0.88f, 0.8f));
-        reasonText = NewText("Reason", panel.transform, 28f, WarningColor, new Vector2(0.12f, 0.31f), new Vector2(0.88f, 0.48f));
 
-        Image buttonImage = NewImage("UpgradeButton", panel.transform, buttonSprite, new Color(0.3f, 0.7f, 0.2f),
-            new Vector2(0.18f, 0.1f), new Vector2(0.82f, 0.26f));
+        infoText = NewText(
+            "Info", panel.transform, 34f, TextColor,
+            new Vector2(0.12f, 0.65f),
+            new Vector2(0.88f, 0.82f)
+        );
+
+        reasonText = NewText(
+            "Reason", panel.transform, 26f, WarningColor,
+            new Vector2(0.12f, 0.55f),
+            new Vector2(0.88f, 0.63f)
+        );
+
+        Image buttonImage = NewImage(
+            "UpgradeButton", panel.transform, buttonSprite,
+            new Color(0.3f, 0.7f, 0.2f),
+            new Vector2(0.18f, 0.43f),
+            new Vector2(0.82f, 0.54f)
+        );
+
         upgradeButton = buttonImage.gameObject.AddComponent<Button>();
         upgradeButton.targetGraphic = buttonImage;
         upgradeButton.onClick.AddListener(Upgrade);
@@ -218,6 +322,42 @@ public class BuildingUpgradePanel : MonoBehaviour
         coinImage = NewImage("Coin", buttonImage.transform, coinSprite, Color.white, new Vector2(0.78f, 0.15f), new Vector2(0.95f, 0.85f));
         coinImage.preserveAspect = true;
         coinImage.raycastTarget = false;
+
+
+        // BRYN-72: Feedback for the boost action.
+        boostReasonText = NewText(
+            "BoostReason", panel.transform, 24f, WarningColor,
+            new Vector2(0.10f, 0.34f),
+            new Vector2(0.90f, 0.41f)
+        );
+
+        // Second button, using the same sprite as Upgrade.
+        Image boostImage = NewImage(
+            "BoostButton", panel.transform, buttonSprite,
+            new Color(0.2f, 0.6f, 0.85f),
+            new Vector2(0.18f, 0.22f),
+            new Vector2(0.82f, 0.33f)
+        );
+
+        boostButton = boostImage.gameObject.AddComponent<Button>();
+        boostButton.targetGraphic = boostImage;
+        boostButton.onClick.AddListener(Boost);
+
+        boostButtonText = NewText(
+            "BoostLabel", boostImage.transform, 32f,
+            Color.white, Vector2.zero, Vector2.one
+        );
+
+        boostButtonText.fontStyle = FontStyles.Bold;
+
+        Image staffImage = NewImage("StaffButton", panel.transform, buttonSprite,
+            new Color(0.2f, 0.6f, 0.5f), new Vector2(0.18f, 0.07f), new Vector2(0.82f, 0.18f));
+        staffButton = staffImage.gameObject.AddComponent<Button>();
+        staffButton.targetGraphic = staffImage;
+        staffButton.onClick.AddListener(ShowStaff);
+        staffButtonText = NewText("Label", staffImage.transform, 32f, Color.white,
+            new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f));
+
 
         Vector2 topRight = Vector2.one;
         Image closeImage = NewImage("Close", panel.transform, closeSprite, new Color(0.85f, 0.2f, 0.15f), topRight, topRight);
