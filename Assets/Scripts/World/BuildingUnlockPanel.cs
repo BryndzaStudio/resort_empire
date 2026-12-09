@@ -141,17 +141,48 @@ public class BuildingUnlockPanel : MonoBehaviour
         return true;
     }
 
+    // BRYN-68: Confirm the purchase before unlocking a building.
     private void Unlock()
     {
         if (!CanUnlock(out _))
-        {
             return;
-        }
 
-        GameManager.Instance.CurrentState.coins -= BuildingState.UnlockCost(building.type);
-        GameManager.Instance.CurrentState.ActivateBuilding(building);
-        GameManager.Instance.SaveGame();
-        Hide();
+        GameManager manager = GameManager.Instance;
+        GameState state = manager.CurrentState;
+
+        BuildingState target = building;
+
+        int cost = BuildingState.UnlockCost(target.type);
+
+        PurchaseConfirmationPanel.Show(
+            $"Naozaj chceš odomknúť budovu " +
+            $"{DisplayName(target.type)}?",
+
+            cost,
+            "mincí",
+
+            () =>
+            {
+                if (manager == null ||
+                    manager.CurrentState != state ||
+                    building != target ||
+                    !state.buildings.Contains(target) ||
+                    BuildingState.UnlockCost(target.type) != cost ||
+                    !CanUnlock(out _))
+                {
+                    return false;
+                }
+
+                state.coins -= cost;
+                state.ActivateBuilding(target);
+
+                manager.SaveGame();
+
+                Hide();
+
+                return true;
+            }
+        );
     }
 
     private static string DisplayName(BuildingType type)

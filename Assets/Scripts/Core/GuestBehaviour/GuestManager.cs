@@ -50,7 +50,6 @@ public class GuestManager : MonoBehaviour
         }
     }
 
-
     // BRYN-63: Get the number of waiting guests
     // in a specific building.
     public int GetWaitingGuestCount(BuildingState state)

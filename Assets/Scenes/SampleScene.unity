@@ -2519,6 +2519,7 @@ MonoBehaviour:
   buttonSprite: {fileID: 21300000, guid: 43a45b2d1e12fd744a0faf37c547fb12, type: 3}
   closeSprite: {fileID: 21300000, guid: 425f78fbe3c10b34aaf6be8ed78681a6, type: 3}
   coinSprite: {fileID: 21300000, guid: 257bbc889cb213440a8401ca71bcabf3, type: 3}
+  secondaryButtonSprite: {fileID: 21300000, guid: e01759217e2dc1a47a872f7f1f539730, type: 3}
 --- !u!4 &1794234569
 Transform:
   m_ObjectHideFlags: 0
@@ -2707,8 +2708,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 20, y: -210}
-  m_SizeDelta: {x: 340, y: 75}
+  m_AnchoredPosition: {x: 40, y: -220}
+  m_SizeDelta: {x: 300, y: 75}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1821049495
 MonoBehaviour:
