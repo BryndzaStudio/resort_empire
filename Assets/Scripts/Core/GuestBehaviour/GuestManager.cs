@@ -127,19 +127,20 @@ public class GuestManager : MonoBehaviour
             Debug.LogWarning("Guest registration failed: no game state.");
             return;
         }
-        if (!GuestNeedAssigner.TryAssignNeed(manager.CurrentState, out GuestNeed need))
+        // BRYN-45: hosť má 1 až MaxNeedsPerGuest potrieb, vybavuje ich postupne.
+        if (!GuestNeedAssigner.TryAssignNeeds(manager.CurrentState, out List<GuestNeed> needs))
         {
             Debug.LogWarning("No compatible building for guest need.");
             return;
         }
 
-        var state = new GuestState(nextGuestId++, need);
+        var state = new GuestState(nextGuestId++, needs);
         guests.Add(state);
         visits.Add(new Visit { state = state, view = guest });
         GuestNeedIcon icon = guest.GetComponent<GuestNeedIcon>();
-        if (icon != null) icon.ShowNeed(need);
+        if (icon != null) icon.ShowNeed(state.need);
         else Debug.LogWarning("Guest prefab is missing GuestNeedIcon.");
-        Debug.Log($"BRYN-41/43: Guest {state.id} needs {state.need}");
+        Debug.Log($"BRYN-41/43/45: Guest {state.id} needs {string.Join(", ", needs)}");
     }
 
     // Called before OnGuestArrived so the wave sees the last arrival's queue membership.
@@ -150,7 +151,13 @@ public class GuestManager : MonoBehaviour
         if (visit == null) return false;
         if (visit.building != null) return true;
         if (visit.state.arrivedAt < 0f) visit.state.arrivedAt = Time.time; // BRYN-81
+        return AssignToBuilding(visit);
+    }
 
+    // BRYN-45: vyberie budovu pre práve riešenú potrebu hosťa a zaradí ho tam (do budovy alebo do radu).
+    // Používa sa pri príchode na ostrov aj pri prechode na ďalšiu potrebu.
+    private bool AssignToBuilding(Visit visit)
+    {
         BuildingRuntime destination = null;
         foreach (BuildingRuntime building in buildings)
         {
@@ -238,13 +245,44 @@ public class GuestManager : MonoBehaviour
 
     private void CompleteVisit(Visit visit)
     {
-        if (!visit.building.queue.CompleteService(visit.state, out GuestState next)) return;
+        BuildingRuntime finished = visit.building;
+        if (!finished.queue.CompleteService(visit.state, out GuestState next)) return;
+
+        // BRYN-45: ak má hosť ďalšiu potrebu, ide k ďalšej budove a nepočíta sa ako vybavený.
+        if (AdvanceToNextNeed(visit))
+        {
+            PromoteNext(finished, next);
+            return;
+        }
 
         visits.Remove(visit);
         guests.Remove(visit.state);
         if (GuestStatistics.Instance != null) GuestStatistics.Instance.GuestServed();
         if (visit.view != null) Destroy(visit.view.gameObject);
         PromoteNext(visit.building, next);
+    }
+
+    // BRYN-45: hosť, ktorému práve skončila obsluha, sa objaví pri budove a ide za ďalšou potrebou.
+    // Potreba, pre ktorú nie je žiadna budova, sa preskočí. Vráti false, ak už nemá čo vybavovať.
+    private bool AdvanceToNextNeed(Visit visit)
+    {
+        if (visit.view == null) return false;
+
+        while (visit.state.NextNeed())
+        {
+            visit.building = null;
+            visit.serving = false;
+            visit.serviceProgress = 0f;
+            visit.state.arrivedAt = Time.time; // BRYN-81: čakanie sa počíta od novej potreby
+
+            visit.view.gameObject.SetActive(true);
+            GuestNeedIcon icon = visit.view.GetComponent<GuestNeedIcon>();
+            if (icon != null) icon.ShowNeed(visit.state.need);
+
+            if (AssignToBuilding(visit)) return true;
+        }
+
+        return false;
     }
 
     // Destroying a waiting/arriving guest cannot strand a queue or inflate "served".
