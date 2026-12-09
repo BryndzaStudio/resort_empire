@@ -47,6 +47,10 @@ public class GameConfig : ScriptableObject
     [Min(0)]
     public int buildingBoostEnergyCost = 10;
 
+    [Header("Unhappy departures (BRYN-85)")]
+    [Tooltip("Visual share of guests leaving at zero satisfaction, tapering to zero at the five-star threshold. No effect on rewards or future waves.")]
+    [Range(0f, 1f)] public float maxUnhappyDepartureFraction = 0.4f;
+
     // BRYN-63: Live queue bottleneck threshold.
     [Header("Building Status Monitoring (BRYN-63)")]
     [Tooltip("A building becomes a bottleneck when its waiting queue exceeds this value.")]

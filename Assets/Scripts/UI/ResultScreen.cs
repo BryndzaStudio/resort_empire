@@ -96,6 +96,7 @@ public class ResultScreen : MonoBehaviour
         satisfactionText.text = result.guestsRated > 0
             ? $"Spokojnosť hostí: {Mathf.RoundToInt(result.satisfaction)} %"
             : "Spokojnosť hostí: –";
+        satisfactionText.text += $" · Nespokojní: {result.unhappyDepartures}";
 
         detailsText.text =
             $"Hostia: {result.guestsArrived}    " +
@@ -219,6 +220,9 @@ public class ResultScreen : MonoBehaviour
         }
 
         satisfactionText = CreateText("Satisfaction", panel.transform, 42f, FontStyles.Bold);
+        satisfactionText.enableAutoSizing = true;
+        satisfactionText.fontSizeMin = 26f;
+        satisfactionText.fontSizeMax = 42f;
         Place(satisfactionText.rectTransform, new Vector2(0f, 170f), new Vector2(1000f, 60f));
 
         detailsText = CreateText("Details", panel.transform, 32f, FontStyles.Normal);

@@ -107,6 +107,17 @@ public static class WaveRating
         return stars;
     }
 
+    // BRYN-85: derive a visual group from aggregate satisfaction, not individual guests.
+    public static int UnhappyDepartureCount(int guestsArrived, float satisfaction, GameConfig config)
+    {
+        float threshold = config.minSatisfactionFor5Stars;
+        if (guestsArrived <= 0 || threshold <= 0f || satisfaction >= threshold) return 0;
+
+        float dissatisfaction = 1f - Mathf.Clamp01(satisfaction / threshold);
+        float fraction = Mathf.Clamp01(config.maxUnhappyDepartureFraction);
+        return Mathf.Clamp(Mathf.CeilToInt(guestsArrived * fraction * dissatisfaction), 0, guestsArrived);
+    }
+
     // Doplní do výsledku vlny spokojnosť, hviezdičky a výsledky budov.
     public static void Complete(WaveResult result)
     {
@@ -121,6 +132,7 @@ public static class WaveRating
         result.guestsRated = guestSatisfactions.Count;
         result.satisfaction = guestSatisfactions.Count > 0 ? sum / guestSatisfactions.Count : 0f;
         result.stars = Stars(result.satisfaction, config);
+        result.unhappyDepartures = UnhappyDepartureCount(result.guestsArrived, result.satisfaction, config);
 
         result.buildings.Clear();
         GameManager manager = GameManager.Instance;

@@ -182,6 +182,13 @@ Click inside the Game view before using the controls.
 - BRYN-79: wave ratings never fall below one star, including when the player takes no action; low satisfaction does not cause a loss.
 - These stories were verified as already implemented. No gameplay changes or new test files were needed.
 
+## Unhappy departures after a wave (BRYN-85)
+
+- `WaveRating` calculates `WaveResult.unhappyDepartures` from aggregate satisfaction and the number of arrived guests. The visual share decreases linearly from `GameConfig.maxUnhappyDepartureFraction` (default 40% at zero satisfaction) to zero at the configured five-star threshold. Counts round up to whole characters and never exceed the wave size. With the default threshold of 80%, ten guests produce 4 / 2 / 0 departures at 0% / 40% / 80% satisfaction.
+- The result screen shows `Nespokojní: N`. After **Pokračovať**, the ship collects that many characters from the island end of the pier. They show the existing warning icon in their guest bubbles. With five stars nobody leaves unhappy; the fixed decorative departures no longer run during wave arrivals.
+- Departures are visual feedback only: they do not create needs, occupy buildings, change served/queue counters, reduce rewards or reduce future waves. Cosmetic sprite selection preserves the gameplay random state. A next wave requested while boarding is queued for the same ship, including after a resumed wave; without an active result screen, pickup starts after completion automatically.
+- The departure animation itself is not saved or replayed after restarting. It does not change the saved wave/guest simulation.
+
 ## Current limitations
 
 - Workers have one slot per unlocked building; named staff and multiple slots are outside prototype scope.
