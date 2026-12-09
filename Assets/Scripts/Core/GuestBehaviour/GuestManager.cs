@@ -29,6 +29,7 @@ public class GuestManager : MonoBehaviour
         public BuildingRuntime building;
         public bool serving;
         public float serviceProgress;
+        public bool waitingLogged; // BRYN-46: varovanie o chýbajúcej budove sa vypíše len raz
     }
 
     private readonly List<GuestState> guests = new List<GuestState>();
@@ -151,7 +152,10 @@ public class GuestManager : MonoBehaviour
         if (visit == null) return false;
         if (visit.building != null) return true;
         if (visit.state.arrivedAt < 0f) visit.state.arrivedAt = Time.time; // BRYN-81
-        return AssignToBuilding(visit);
+
+        // BRYN-46: hosť, ktorému sa zatiaľ nenašla budova, neodíde. Ostane čakať a Update to skúša znova.
+        AssignToBuilding(visit);
+        return true;
     }
 
     // BRYN-45: vyberie budovu pre práve riešenú potrebu hosťa a zaradí ho tam (do budovy alebo do radu).
@@ -173,12 +177,17 @@ public class GuestManager : MonoBehaviour
         }
         if (destination == null)
         {
-            Debug.LogWarning($"Guest {visit.state.id}: no active building view for {visit.state.need}.");
+            if (!visit.waitingLogged)
+            {
+                visit.waitingLogged = true;
+                Debug.LogWarning($"Guest {visit.state.id}: no active building view for {visit.state.need}, guest waits.");
+            }
             return false;
         }
 
         GuestAdmission admission = destination.queue.Assign(visit.state);
         if (admission == GuestAdmission.Rejected) return false;
+        visit.waitingLogged = false;
         visit.building = destination;
         if (admission == GuestAdmission.Entered) SendIntoBuilding(visit);
         else PositionQueue(destination);
@@ -222,6 +231,14 @@ public class GuestManager : MonoBehaviour
                 CancelVisit(visit);
                 continue;
             }
+
+            // BRYN-46: hosť, ktorý došiel na ostrov a ešte nemá budovu, to skúša znova a nikdy neodíde.
+            if (visit.building == null)
+            {
+                if (visit.state.arrivedAt >= 0f) AssignToBuilding(visit);
+                continue;
+            }
+
             if (!visit.serving) continue;
             visit.serviceProgress += Time.deltaTime / visit.building.view.ServiceSeconds;
             if (visit.serviceProgress >= 1f) CompleteVisit(visit);
@@ -259,30 +276,27 @@ public class GuestManager : MonoBehaviour
         guests.Remove(visit.state);
         if (GuestStatistics.Instance != null) GuestStatistics.Instance.GuestServed();
         if (visit.view != null) Destroy(visit.view.gameObject);
-        PromoteNext(visit.building, next);
+        PromoteNext(finished, next);
     }
 
     // BRYN-45: hosť, ktorému práve skončila obsluha, sa objaví pri budove a ide za ďalšou potrebou.
-    // Potreba, pre ktorú nie je žiadna budova, sa preskočí. Vráti false, ak už nemá čo vybavovať.
+    // BRYN-46: potrebu nikdy nepreskočí. Ak sa budova nenájde hneď, hosť čaká a Update to skúša znova.
+    // Vráti false, ak už nemá čo vybavovať.
     private bool AdvanceToNextNeed(Visit visit)
     {
-        if (visit.view == null) return false;
+        if (visit.view == null || !visit.state.NextNeed()) return false;
 
-        while (visit.state.NextNeed())
-        {
-            visit.building = null;
-            visit.serving = false;
-            visit.serviceProgress = 0f;
-            visit.state.arrivedAt = Time.time; // BRYN-81: čakanie sa počíta od novej potreby
+        visit.building = null;
+        visit.serving = false;
+        visit.serviceProgress = 0f;
+        visit.state.arrivedAt = Time.time; // BRYN-81: čakanie sa počíta od novej potreby
 
-            visit.view.gameObject.SetActive(true);
-            GuestNeedIcon icon = visit.view.GetComponent<GuestNeedIcon>();
-            if (icon != null) icon.ShowNeed(visit.state.need);
+        visit.view.gameObject.SetActive(true);
+        GuestNeedIcon icon = visit.view.GetComponent<GuestNeedIcon>();
+        if (icon != null) icon.ShowNeed(visit.state.need);
 
-            if (AssignToBuilding(visit)) return true;
-        }
-
-        return false;
+        AssignToBuilding(visit);
+        return true;
     }
 
     // Destroying a waiting/arriving guest cannot strand a queue or inflate "served".
