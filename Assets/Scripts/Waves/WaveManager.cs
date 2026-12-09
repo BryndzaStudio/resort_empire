@@ -55,6 +55,69 @@ public class WaveManager : MonoBehaviour
     // BRYN-52: hostia už nepribúdajú (všetci hostia vlny sú na ostrove).
     public bool ArrivalFinished => state == WaveState.WaitingForQueues;
 
+    // BRYN-47: Plán vlny. Potreby každého hosťa sa určia vopred, aby ich panel mohol ukázať pred štartom
+    // a hostia ich potom dostali presne takéto. Plán sa drží, kým sa vlna nespustí ("Neprijať" ho nemení).
+    // Prepočíta sa len keď sa zmení počet hostí alebo sa odomkne budova (zmenia sa dostupné potreby).
+    private List<List<GuestNeed>> plan = new List<List<GuestNeed>>();
+    private int planBuildingMask = -1;
+    private int nextPlannedGuest = -1;
+
+    // Plán nadchádzajúcej vlny: pre každého hosťa zoznam jeho potrieb. Počas vlny sa nemení.
+    public IReadOnlyList<List<GuestNeed>> GetPlan()
+    {
+        int mask = ActiveBuildingMask();
+        if (!IsWaveRunning && (plan.Count != guestsPerWave || planBuildingMask != mask))
+        {
+            GameManager manager = GameManager.Instance;
+            GameState gameState = manager != null ? manager.CurrentState : null;
+
+            plan = new List<List<GuestNeed>>();
+            for (int i = 0; i < guestsPerWave; i++)
+            {
+                if (!GuestNeedAssigner.TryAssignNeeds(gameState, out List<GuestNeed> needs)) break;
+                plan.Add(needs);
+            }
+
+            planBuildingMask = mask;
+        }
+
+        return plan;
+    }
+
+    // GuestManager si pri objavení hosta z lode berie potreby z plánu vlny. Mimo vlny vráti false.
+    public bool TryTakePlannedNeeds(out List<GuestNeed> needs)
+    {
+        needs = null;
+        if (!IsWaveRunning || nextPlannedGuest < 0 || nextPlannedGuest >= plan.Count)
+        {
+            return false;
+        }
+
+        needs = plan[nextPlannedGuest++];
+        return true;
+    }
+
+    // Maska odomknutých budov (bit na typ). Keď sa zmení, plán vlny sa vygeneruje nanovo.
+    private static int ActiveBuildingMask()
+    {
+        GameManager manager = GameManager.Instance;
+        if (manager == null || manager.CurrentState == null || manager.CurrentState.buildings == null)
+        {
+            return 0;
+        }
+
+        int mask = 0;
+        foreach (BuildingState building in manager.CurrentState.buildings)
+        {
+            if (building != null && building.isActive)
+            {
+                mask |= 1 << (int)building.type;
+            }
+        }
+
+        return mask;
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -116,6 +179,10 @@ public class WaveManager : MonoBehaviour
         {
             return;
         }
+
+        // BRYN-47: plán sa vygeneruje (ak ešte nie je) ešte pred štartom a hostia z neho berú potreby.
+        GetPlan();
+        nextPlannedGuest = 0;
 
         state = WaveState.Arriving;
         waveGuests = guestsPerWave;
@@ -191,6 +258,10 @@ public class WaveManager : MonoBehaviour
     {
         // Prevent this wave from being completed more than once.
         state = WaveState.Idle;
+
+        // BRYN-47: plán tejto vlny je použitý, ďalšia vlna dostane nový.
+        plan = new List<List<GuestNeed>>();
+        nextPlannedGuest = -1;
 
         // BRYN-69: Count guests served during this wave.
         int totalServed = GuestStatistics.Instance != null

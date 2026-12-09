@@ -148,8 +148,11 @@ public class GuestManager : MonoBehaviour
             Debug.LogWarning("Guest registration failed: no game state.");
             return;
         }
-        // BRYN-45: hosť má 1 až MaxNeedsPerGuest potrieb, vybavuje ich postupne.
-        if (!GuestNeedAssigner.TryAssignNeeds(manager.CurrentState, out List<GuestNeed> needs))
+        // BRYN-47: počas vlny sa potreby berú z plánu vlny (také, aké ukázal panel pred štartom).
+        // BRYN-45: inak má hosť 1 až MaxNeedsPerGuest náhodných potrieb a vybavuje ich postupne.
+        List<GuestNeed> needs = null;
+        bool planned = WaveManager.Instance != null && WaveManager.Instance.TryTakePlannedNeeds(out needs);
+        if (!planned && !GuestNeedAssigner.TryAssignNeeds(manager.CurrentState, out needs))
         {
             Debug.LogWarning("No compatible building for guest need.");
             return;

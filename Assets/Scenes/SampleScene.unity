@@ -1063,8 +1063,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 07174a6b1ed3232488a89d70325aa233, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaveManager
-  guestsPerWave: 25
-  arrivalSpread: 15
+  guestsPerWave: 10
+  arrivalSpread: 60
 --- !u!4 &608825841
 Transform:
   m_ObjectHideFlags: 0
@@ -2864,6 +2864,57 @@ MonoBehaviour:
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
+--- !u!1 &1900000201
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1900000202}
+  - component: {fileID: 1900000203}
+  m_Layer: 0
+  m_Name: WaveRequestPanel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1900000202
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900000201}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1900000203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900000201}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3a9760bac0a4a55bf2a9046b4216e24, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WaveRequestPanel
+  acceptButtonSprite: {fileID: 21300000, guid: 43a45b2d1e12fd744a0faf37c547fb12, type: 3}
+  declineButtonSprite: {fileID: 21300000, guid: e01759217e2dc1a47a872f7f1f539730, type: 3}
+  foodIcon: {fileID: 21300000, guid: 2025289d25644e2408b3273536fe42f9, type: 3}
+  drinkIcon: {fileID: 21300000, guid: 46f6e2ac6c16b97479fc213356738b9c, type: 3}
+  roomIcon: {fileID: 21300000, guid: 4f05646f1aacffd439f44fed01b64929, type: 3}
+  relaxIcon: {fileID: 21300000, guid: 53a1c44b8614cf94698e18c2583a44cc, type: 3}
+  oceanViewIcon: {fileID: 21300000, guid: c000592284677184883f1478334d78bc, type: 3}
 --- !u!1 &2009315257
 GameObject:
   m_ObjectHideFlags: 0
@@ -3360,3 +3411,4 @@ SceneRoots:
   - {fileID: 1399774939}
   - {fileID: 1794234569}
   - {fileID: 1320669786}
+  - {fileID: 1900000202}
