@@ -7,6 +7,8 @@ public class GuestNeedIcon : MonoBehaviour
     [SerializeField] private Sprite foodIcon;
     [SerializeField] private Sprite drinkIcon;
     [SerializeField] private Sprite roomIcon;
+    [SerializeField] private Sprite relaxIcon;      // BRYN-42: bazén
+    [SerializeField] private Sprite oceanViewIcon;  // BRYN-42: bungalovy
 
     [Header("Bubble")]
     [SerializeField] private Sprite bubbleSprite;
@@ -97,6 +99,10 @@ public class GuestNeedIcon : MonoBehaviour
                 return drinkIcon;
             case GuestNeed.Room:
                 return roomIcon;
+            case GuestNeed.Relax:
+                return relaxIcon;
+            case GuestNeed.OceanView:
+                return oceanViewIcon;
             default:
                 return null;
         }

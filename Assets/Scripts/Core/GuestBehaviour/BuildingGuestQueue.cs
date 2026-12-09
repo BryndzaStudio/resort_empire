@@ -106,8 +106,7 @@ public class BuildingGuestQueue
 
     public static bool SupportsNeed(BuildingType building, GuestNeed need)
     {
-        return (building == BuildingType.Restaurant && need == GuestNeed.Food) ||
-               (building == BuildingType.BeachBar && need == GuestNeed.Drink) ||
-               (building == BuildingType.Reception && need == GuestNeed.Room);
+        // BRYN-42: rovnaká mapa ako pri prideľovaní potrieb (GuestNeeds).
+        return GuestNeeds.TryGetNeed(building, out GuestNeed supported) && supported == need;
     }
 }
