@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -133,6 +134,101 @@ public class WaveManager : MonoBehaviour
     {
         startWaveButton = FindAnyObjectByType<StartWaveButton>(FindObjectsInactive.Include);
         resultScreen = FindAnyObjectByType<ResultScreen>(FindObjectsInactive.Include);
+
+        // BRYN-51: ak bola pri vypnutí hry rozbehnutá vlna, pokračuje sa v nej.
+        restoreChecked = true;
+        GameManager manager = GameManager.Instance;
+        if (manager != null && manager.CurrentState != null && manager.CurrentState.wave != null &&
+            manager.CurrentState.wave.running)
+        {
+            pendingRestore = manager.CurrentState.wave;
+            StartCoroutine(RestoreSavedWave());
+        }
+    }
+
+    // BRYN-51: uložená vlna, ktorá sa ešte len obnoví (kým sa neobnoví, ukladá sa nezmenená).
+    private WaveSnapshot pendingRestore;
+    private bool restoreChecked; // Start už rozhodol, či sa obnovuje uložená vlna
+
+    // BRYN-51: zachytí priebeh vlny do savu (volá GameManager.SaveGame). Mimo vlny je running = false.
+    public WaveSnapshot CaptureSnapshot()
+    {
+        // Kým sa uložená vlna neobnoví (alebo Start ešte nebežal), uloží sa tak, ako bola načítaná.
+        if (pendingRestore != null) return pendingRestore;
+        if (!restoreChecked)
+        {
+            GameManager manager = GameManager.Instance;
+            return manager != null && manager.CurrentState != null && manager.CurrentState.wave != null
+                ? manager.CurrentState.wave
+                : new WaveSnapshot();
+        }
+
+        var snapshot = new WaveSnapshot();
+        if (!IsWaveRunning) return snapshot;
+
+        snapshot.running = true;
+        snapshot.waveGuests = waveGuests;
+        snapshot.arrivedGuests = arrivedGuests;
+        snapshot.servedGuests = CurrentServed() - servedGuestsAtStart;
+        snapshot.elapsedSeconds = Time.time - waveStartTime;
+        foreach (List<GuestNeed> needs in plan)
+        {
+            snapshot.plan.Add(new NeedList { needs = new List<GuestNeed>(needs) });
+        }
+        if (GuestManager.Instance != null)
+        {
+            snapshot.guests = GuestManager.Instance.CaptureGuests();
+        }
+        return snapshot;
+    }
+
+    // BRYN-51: obnovenie vlny po načítaní. Čaká jeden frame, kým sa zaregistrujú budovy a loď je pripravená.
+    // Čas vlny pokračuje od uloženej hodnoty, čas mimo hry sa nepripočíta (BRYN-90).
+    private IEnumerator RestoreSavedWave()
+    {
+        yield return null;
+
+        WaveSnapshot saved = pendingRestore;
+        pendingRestore = null;
+        if (saved == null || state != WaveState.Idle) yield break;
+
+        plan = new List<List<GuestNeed>>();
+        foreach (NeedList entry in saved.plan)
+        {
+            plan.Add(entry.needs);
+        }
+        planBuildingMask = ActiveBuildingMask();
+        nextPlannedGuest = saved.arrivedGuests; // hostia, čo ešte nedošli, dostanú potreby z plánu znova
+
+        waveGuests = saved.waveGuests;
+        arrivedGuests = saved.arrivedGuests;
+        waveStartTime = Time.time - saved.elapsedSeconds;
+        servedGuestsAtStart = CurrentServed() - saved.servedGuests;
+        WaveRating.BeginWave();
+        state = arrivedGuests < waveGuests ? WaveState.Arriving : WaveState.WaitingForQueues;
+
+        BoatController boat = FindAnyObjectByType<BoatController>();
+        if (boat != null && GuestManager.Instance != null)
+        {
+            GuestManager.Instance.RestoreGuests(saved.guests, boat.SpawnRestoredGuest);
+        }
+        if (boat != null && state == WaveState.Arriving)
+        {
+            boat.ResumeWave(waveGuests - arrivedGuests);
+        }
+
+        if (startWaveButton != null)
+        {
+            startWaveButton.SetInteractable(false);
+        }
+
+        Debug.Log($"BRYN-51: vlna pokračuje po načítaní: na ostrove {saved.guests.Count} hostí, " +
+                  $"ešte príde {waveGuests - arrivedGuests}, uplynulo {saved.elapsedSeconds:0.0} s.");
+    }
+
+    private static int CurrentServed()
+    {
+        return GuestStatistics.Instance != null ? GuestStatistics.Instance.ServedGuests : 0;
     }
 
     private void OnEnable()

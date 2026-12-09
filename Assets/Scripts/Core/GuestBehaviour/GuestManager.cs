@@ -322,6 +322,99 @@ public class GuestManager : MonoBehaviour
         return true;
     }
 
+    // BRYN-51: zachytí hostí, ktorí už sú na ostrove (prešli mólo), aby sa dali uložiť s vlnou.
+    // Hostia na lodi a na móle sa neukladajú, loď ich po načítaní privezie znova.
+    public List<SavedGuest> CaptureGuests()
+    {
+        var saved = new List<SavedGuest>();
+        foreach (Visit visit in visits)
+        {
+            if (visit.view == null || visit.state.arrivedAt < 0f) continue;
+
+            int order = SavedGuest.OrderNoBuilding;
+            if (visit.building != null)
+            {
+                int queueIndex = IndexOf(visit.building.queue.WaitingGuests, visit.state);
+                order = visit.serving ? SavedGuest.OrderServing
+                    : queueIndex >= 0 ? queueIndex : SavedGuest.OrderEntering;
+            }
+
+            Sprite sprite = visit.view.GetComponent<SpriteRenderer>().sprite;
+            saved.Add(new SavedGuest
+            {
+                needs = new List<GuestNeed>(visit.state.needs),
+                needIndex = visit.state.NeedIndex,
+                position = visit.view.transform.position,
+                spriteName = sprite != null ? sprite.name : "",
+                serving = visit.serving,
+                serviceProgress = visit.serviceProgress,
+                waitedSeconds = Time.time - visit.state.arrivedAt,
+                order = order
+            });
+        }
+        return saved;
+    }
+
+    // BRYN-51: obnoví hostí na ostrove z uloženej vlny. Najprv obsluhovaných (obsadia miesta v budovách),
+    // potom ostatných v pôvodnom poradí radu. Postavičku hosťa vytvorí spawn (loď, má prefab a sprity).
+    public void RestoreGuests(List<SavedGuest> saved, Func<SavedGuest, GuestController> spawn)
+    {
+        saved.Sort((a, b) => a.order.CompareTo(b.order));
+        foreach (SavedGuest data in saved)
+        {
+            if (data.needs == null || data.needs.Count == 0) continue;
+            GuestController view = spawn(data);
+            if (view == null) continue;
+
+            var state = new GuestState(nextGuestId++, data.needs, data.needIndex);
+            state.arrivedAt = Time.time - data.waitedSeconds;
+            var visit = new Visit { state = state, view = view };
+            guests.Add(state);
+            visits.Add(visit);
+
+            GuestNeedIcon icon = view.GetComponent<GuestNeedIcon>();
+            if (icon != null) icon.ShowNeed(state.need);
+
+            if (data.serving && TryRestoreService(visit, data.serviceProgress)) continue;
+            AssignToBuilding(visit);
+        }
+        SyncQueueCount();
+    }
+
+    // Hosť sa pri uložení práve obsluhoval: obsadí miesto v budove a pokračuje od uloženého postupu.
+    private bool TryRestoreService(Visit visit, float progress)
+    {
+        BuildingRuntime building = buildings.Find(b => b.view != null && b.queue.Building.isActive &&
+            BuildingGuestQueue.SupportsNeed(b.queue.Building.type, visit.state.need));
+        if (building == null) return false;
+
+        GuestAdmission admission = building.queue.Assign(visit.state);
+        if (admission == GuestAdmission.Rejected) return false;
+
+        visit.building = building;
+        if (admission == GuestAdmission.Queued)
+        {
+            // Miesto už nie je voľné (napr. budova má menej miest): hosť čaká v rade.
+            PositionQueue(building);
+            return true;
+        }
+
+        visit.serving = true;
+        visit.serviceProgress = Mathf.Clamp01(progress);
+        visit.view.transform.position = building.view.GuestEntrancePosition;
+        visit.view.gameObject.SetActive(false);
+        return true;
+    }
+
+    private static int IndexOf(IReadOnlyList<GuestState> list, GuestState state)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i] == state) return i;
+        }
+        return -1;
+    }
+
     // Destroying a waiting/arriving guest cannot strand a queue or inflate "served".
     public void UnregisterGuest(GuestController guest)
     {

@@ -28,6 +28,16 @@ public class GuestState
         this.needs = needs;
     }
 
+    // BRYN-51: obnovenie hosťa z uloženej vlny. Pokračuje potrebou s indexom needIndex.
+    public GuestState(int id, List<GuestNeed> needs, int needIndex) : this(id, needs)
+    {
+        this.needIndex = Math.Clamp(needIndex, 0, needs.Count - 1);
+        need = needs[this.needIndex];
+    }
+
+    // Ktorú potrebu hosť práve rieši (kvôli uloženiu vlny).
+    public int NeedIndex => needIndex;
+
     // BRYN-45: posunie hosťa na ďalšiu potrebu. Vráti false, ak už žiadna nie je (hosť je vybavený úplne).
     public bool NextNeed()
     {
