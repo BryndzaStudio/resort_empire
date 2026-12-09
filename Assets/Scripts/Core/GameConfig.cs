@@ -47,4 +47,9 @@ public class GameConfig : ScriptableObject
     [Min(0)]
     public int buildingBoostEnergyCost = 10;
 
+    // BRYN-63: Live queue bottleneck threshold.
+    [Header("Building Status Monitoring (BRYN-63)")]
+    [Tooltip("A building becomes a bottleneck when its waiting queue exceeds this value.")]
+    [Min(1)]
+    public int queueWarningThreshold = 2;
 }

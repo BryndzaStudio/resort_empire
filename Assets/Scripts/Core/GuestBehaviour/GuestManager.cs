@@ -50,6 +50,27 @@ public class GuestManager : MonoBehaviour
         }
     }
 
+
+    // BRYN-63: Get the number of waiting guests
+    // in a specific building.
+    public int GetWaitingGuestCount(BuildingState state)
+    {
+        BuildingRuntime building =
+            buildings.Find(b => b.queue.Building == state);
+
+        return building != null
+            ? building.queue.WaitingCount
+            : 0;
+    }
+
+    // BRYN-62: Get the view of a registered building.
+    public BuildingView GetBuildingView(BuildingState state)
+    {
+        BuildingRuntime building =
+            buildings.Find(b => b.queue.Building == state);
+
+        return building != null ? building.view : null;
+    }
     private void Awake()
     {
         if (Instance != null && Instance != this)
