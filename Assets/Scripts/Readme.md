@@ -175,6 +175,13 @@ Click inside the Game view before using the controls.
 - Návrh sa týka najdlhšieho bottlenecku (budova s najdlhším priemerným čakaním spomedzi bottleneckov z BRYN-83/84). Poradie: bez personálu → presunúť tam pracovníka (zadarmo); inak, ak nie je na max. leveli → vylepšiť na ďalší level s cenou (a koľko mincí chýba, počíta sa už s odmenou za vlnu); na max. leveli → použiť boost v ďalšej vlne.
 - Bez bottlenecku: „Všade sa čakalo krátko – zatiaľ netreba nič vylepšovať.“ (slovo bottleneck sa hráčovi nezobrazuje).
 
+## Verified existing behavior (BRYN-76, BRYN-77, BRYN-78, BRYN-79)
+
+- BRYN-76 / BRYN-77: energy does not regenerate offline, and spent energy is not refunded.
+- BRYN-78: five stars are achievable without boosts; a normal starting wave completed with five stars and no actions during the wave in Unity Play Mode.
+- BRYN-79: wave ratings never fall below one star, including when the player takes no action; low satisfaction does not cause a loss.
+- These stories were verified as already implemented. No gameplay changes or new test files were needed.
+
 ## Current limitations
 
 - Workers have one slot per unlocked building; named staff and multiple slots are outside prototype scope.
