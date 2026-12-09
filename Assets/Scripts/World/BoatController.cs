@@ -248,6 +248,47 @@ public class BoatController : MonoBehaviour
 
     }
 
+    // BRYN-51: pokračovanie rozbehnutej vlny po načítaní hry: loď privezie hostí, ktorí ešte nedošli na ostrov.
+    public void ResumeWave(int remainingGuests)
+    {
+        if (!ready || running || remainingGuests <= 0)
+        {
+            return;
+        }
+
+        running = true;
+        StartCoroutine(ResumeRoutine(remainingGuests));
+    }
+
+    private IEnumerator ResumeRoutine(int remainingGuests)
+    {
+        float interval = WaveManager.Instance != null ? WaveManager.Instance.ArrivalInterval : guestInterval;
+        yield return RunCycle(remainingGuests, interval);
+        running = false;
+    }
+
+    // BRYN-51: vytvorí hosťa, ktorý už bol na ostrove (z uloženej vlny). Po móle nejde, rovno pokračuje.
+    public GuestController SpawnRestoredGuest(SavedGuest data)
+    {
+        Vector3 position = new Vector3(data.position.x, data.position.y, 0f);
+        GuestController guest = Instantiate(guestPrefab, position, Quaternion.identity);
+        guest.Setup(FindSprite(data.spriteName), null, guestSpeed, false);
+        guest.MarkArrived();
+        return guest;
+    }
+
+    private Sprite FindSprite(string spriteName)
+    {
+        if (guestSprites != null)
+        {
+            foreach (Sprite sprite in guestSprites)
+            {
+                if (sprite != null && sprite.name == spriteName) return sprite;
+            }
+        }
+        return null;
+    }
+
     // Obsluha v budovách pokračuje nezávisle od odplávania lode.
     private bool AnyGuestOnPier()
     {

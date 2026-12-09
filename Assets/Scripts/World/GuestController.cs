@@ -33,6 +33,12 @@ public class GuestController : MonoBehaviour
         HasFinishedPierJourney = false;
     }
 
+    // BRYN-51: hosť obnovený z uloženej vlny už je na ostrove, cestu po móle nerobí znova.
+    public void MarkArrived()
+    {
+        HasFinishedPierJourney = true;
+    }
+
     public void MoveTo(Vector3 destination, Action onReached = null)
     {
         destination.z = transform.position.z;

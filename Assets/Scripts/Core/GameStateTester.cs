@@ -63,6 +63,14 @@ public class GameStateTester : MonoBehaviour
             GameManager.Instance.TryTransferStaff(source, target);
         }
 
+        // BRYN-51: simulácia zatvorenia hry v Editore: K prepne pozastavenie / obnovenie (ako na Androide).
+        if (Input.GetKeyDown(KeyCode.K))
+        {
+            GameManager manager = GameManager.Instance;
+            manager.SetPaused(!manager.IsPaused);
+            Debug.Log(manager.IsPaused ? "Hra pozastavená (timeScale = 0)." : "Hra obnovená.");
+        }
+
         // BRYN-26: dočasné testovanie odomykania: N pridá jednu dokončenú vlnu.
         if (Input.GetKeyDown(KeyCode.N))
         {
