@@ -100,7 +100,8 @@ public class BoostHighlight : MonoBehaviour
     }
 
     // Biely kruh, ktorý od stredu k okraju plynulo mizne. Veľkosť 1 x 1 jednotka (farbí sa cez color).
-    private static Sprite GetGlowSprite()
+    // BRYN-59: rovnaký kruh používa aj SuddenRushHighlight (červená žiara náhleho návalu).
+    internal static Sprite GetGlowSprite()
     {
         if (glowSprite != null)
         {
