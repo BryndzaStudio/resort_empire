@@ -56,6 +56,61 @@ public class WaveManager : MonoBehaviour
     // BRYN-52: hostia už nepribúdajú (všetci hostia vlny sú na ostrove).
     public bool ArrivalFinished => state == WaveState.WaitingForQueues;
 
+    // BRYN-56/57: herný čas vlny od štartu (pauza ho zastaví, po obnove vlny pokračuje).
+    public float ElapsedSeconds => IsWaveRunning ? Time.time - waveStartTime : 0f;
+
+    // BRYN-56/57: hostia navyše mimo plánu (Sudden rush). Sú zarátaní vo waveGuests (výsledok, odmena,
+    // koniec vlny), ale neberú potreby z plánu a loď ich nevozí.
+    private int extraGuests;   // koľko hostí navyše vlna má
+    private int extraArrived;  // koľko z nich už došlo na ostrov
+    private readonly HashSet<GuestController> extraViews = new HashSet<GuestController>(); // hostia navyše na móle
+
+    // Hostia navyše, ktorí ešte nedošli na ostrov (na móle alebo sa ešte neobjavili).
+    public int ExtraGuestsPending => extraGuests - extraArrived;
+
+    // Pridá hostí navyše do bežiacej vlny. Volá sa pred ich objavením, aby vlna medzitým neskončila.
+    public bool AddExtraGuests(int count)
+    {
+        if (!IsWaveRunning || count <= 0)
+        {
+            return false;
+        }
+
+        waveGuests += count;
+        extraGuests += count;
+        state = WaveState.Arriving; // ak už všetci lodní hostia došli, vlna znova čaká na príchody
+        return true;
+    }
+
+    // Hosť navyše sa objavil na móle. Jeho príchod na ostrov sa zaráta do extraArrived.
+    public void TrackExtraGuest(GuestController guest)
+    {
+        if (IsWaveRunning && guest != null)
+        {
+            extraViews.Add(guest);
+        }
+    }
+
+    // Hostia navyše, ktorí na ostrov neprídu (nepodarilo sa ich vytvoriť alebo zanikli na móle),
+    // sa z vlny odrátajú, aby sa nezasekla.
+    public void CancelExtraGuests(int count)
+    {
+        count = Mathf.Min(count, ExtraGuestsPending);
+        if (!IsWaveRunning || count <= 0)
+        {
+            return;
+        }
+
+        waveGuests -= count;
+        extraGuests -= count;
+        if (state == WaveState.Arriving && arrivedGuests >= waveGuests)
+        {
+            LogArrivalDuration(Time.time - waveStartTime);
+            state = WaveState.WaitingForQueues;
+            TryFinishWave();
+        }
+    }
+
     // BRYN-47: Plán vlny. Potreby každého hosťa sa určia vopred, aby ich panel mohol ukázať pred štartom
     // a hostia ich potom dostali presne takéto. Plán sa drží, kým sa vlna nespustí ("Neprijať" ho nemení).
     // Prepočíta sa len keď sa zmení počet hostí alebo sa odomkne budova (zmenia sa dostupné potreby).
@@ -171,6 +226,12 @@ public class WaveManager : MonoBehaviour
         snapshot.arrivedGuests = arrivedGuests;
         snapshot.servedGuests = CurrentServed() - servedGuestsAtStart;
         snapshot.elapsedSeconds = Time.time - waveStartTime;
+        snapshot.extraGuests = extraGuests;   // BRYN-56/57
+        snapshot.extraArrived = extraArrived;
+        if (SuddenRush.Instance != null)
+        {
+            SuddenRush.Instance.CaptureInto(snapshot);
+        }
         foreach (List<GuestNeed> needs in plan)
         {
             snapshot.plan.Add(new NeedList { needs = new List<GuestNeed>(needs) });
@@ -198,10 +259,15 @@ public class WaveManager : MonoBehaviour
             plan.Add(entry.needs);
         }
         planBuildingMask = ActiveBuildingMask();
-        nextPlannedGuest = saved.arrivedGuests; // hostia, čo ešte nedošli, dostanú potreby z plánu znova
+        // Hostia, čo ešte nedošli, dostanú potreby z plánu znova. BRYN-56/57: hostia navyše plán neberú,
+        // preto sa počítajú len lodní hostia.
+        nextPlannedGuest = saved.arrivedGuests - saved.extraArrived;
 
         waveGuests = saved.waveGuests;
         arrivedGuests = saved.arrivedGuests;
+        extraGuests = saved.extraGuests;
+        extraArrived = saved.extraArrived;
+        extraViews.Clear();
         waveStartTime = Time.time - saved.elapsedSeconds;
         servedGuestsAtStart = CurrentServed() - saved.servedGuests;
         WaveRating.BeginWave();
@@ -212,9 +278,19 @@ public class WaveManager : MonoBehaviour
         {
             GuestManager.Instance.RestoreGuests(saved.guests, boat.SpawnRestoredGuest);
         }
-        if (boat != null && state == WaveState.Arriving)
+        // Loď privezie len lodných hostí, hostí navyše dopustí SuddenRush.
+        int boatRemaining = (waveGuests - extraGuests) - (arrivedGuests - extraArrived);
+        if (boat != null && state == WaveState.Arriving && boatRemaining > 0)
         {
-            boat.ResumeWave(waveGuests - arrivedGuests);
+            boat.ResumeWave(boatRemaining);
+        }
+        if (SuddenRush.Instance != null)
+        {
+            SuddenRush.Instance.RestoreFrom(saved);
+        }
+        else
+        {
+            CancelExtraGuests(ExtraGuestsPending);
         }
 
         if (startWaveButton != null)
@@ -283,6 +359,9 @@ public class WaveManager : MonoBehaviour
         state = WaveState.Arriving;
         waveGuests = guestsPerWave;
         arrivedGuests = 0;
+        extraGuests = 0; // BRYN-56/57
+        extraArrived = 0;
+        extraViews.Clear();
         waveStartTime = Time.time;
 
         // BRYN-69: Remember the served guest count at wave start.
@@ -306,6 +385,10 @@ public class WaveManager : MonoBehaviour
         }
 
         arrivedGuests++;
+        if (extraViews.Remove(guest))
+        {
+            extraArrived++; // BRYN-56/57: hosť navyše
+        }
         if (arrivedGuests < waveGuests)
         {
             return;
@@ -319,6 +402,16 @@ public class WaveManager : MonoBehaviour
     // Rady sa môžu vyprázdniť kedykoľvek, preto to kontrolujeme každý frame.
     private void Update()
     {
+        // BRYN-56/57: hosť navyše zanikol na móle skôr, než došiel na ostrov: vlna naňho nečaká.
+        if (extraViews.Count > 0)
+        {
+            int lost = extraViews.RemoveWhere(guest => guest == null);
+            if (lost > 0)
+            {
+                CancelExtraGuests(lost);
+            }
+        }
+
         TryFinishWave();
     }
 
@@ -358,6 +451,7 @@ public class WaveManager : MonoBehaviour
         // BRYN-47: plán tejto vlny je použitý, ďalšia vlna dostane nový.
         plan = new List<List<GuestNeed>>();
         nextPlannedGuest = -1;
+        extraViews.Clear(); // BRYN-56/57 (počty sa vynulujú pri štarte ďalšej vlny)
 
         // BRYN-69: Count guests served during this wave.
         int totalServed = GuestStatistics.Instance != null
