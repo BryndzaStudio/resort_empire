@@ -158,6 +158,19 @@ public class GuestManager : MonoBehaviour
             return;
         }
 
+        AddGuest(guest, needs);
+    }
+
+    // BRYN-56/57: hosť navyše (Sudden rush) s danými potrebami. Plán vlny sa nepoužije ani neposunie.
+    public bool RegisterGuest(GuestController guest, List<GuestNeed> needs)
+    {
+        if (guest == null || needs == null || needs.Count == 0 || FindVisit(guest) != null) return false;
+        AddGuest(guest, needs);
+        return true;
+    }
+
+    private void AddGuest(GuestController guest, List<GuestNeed> needs)
+    {
         var state = new GuestState(nextGuestId++, needs);
         guests.Add(state);
         visits.Add(new Visit { state = state, view = guest });

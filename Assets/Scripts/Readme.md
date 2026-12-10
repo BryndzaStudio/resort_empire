@@ -20,6 +20,7 @@ These controls work while the game is running in Unity Play mode, provided the `
 | S   | Save the current game state                       |
 | N   | Add one completed wave (temporary, BRYN-26)       |
 | W   | Transfer one worker to the empty unlocked building |
+| R   | Trigger a Sudden rush now in the running wave (BRYN-56/57) |
 | P   | Print the current game state in the Unity Console |
 
 Click inside the Game view before using the controls.
@@ -205,3 +206,14 @@ Click inside the Game view before using the controls.
 - `SaveSystem.Deserialize` repairs missing, duplicate, locked or excess assignments while preserving valid assignments, currencies, levels and wave progress. Legacy worker counts are reconciled with the prototype rule. Transfers use the existing save mechanism.
 - `GameConfig.unstaffedUtilization` defaults to `0.33`; staffed buildings run at `1.0`. `BuildingView.ServiceSeconds` combines this with the existing boost. `GuestManager` reads the effective duration every frame, so moving a worker changes ongoing service immediately without resetting progress.
 - `StaffAllocationPanel` builds uGUI/TMP controls using the sprites already assigned to `BuildingUpgradePanel`. No prefab, scene, input-system or package changes are needed.
+
+## Sudden rush (BRYN-56, BRYN-57)
+
+- `SuddenRush` creates itself at startup (like `WaveProgressTracker`); no scene or prefab changes. Parameters are constants at the top of `SuddenRush.cs`: wave 2 (`wavesCompleted + 1`), 45 s after wave start, 6 guests, spread over 10 s (first guest immediately, then every 2 s).
+- Time is wave time (`WaveManager.ElapsedSeconds`, based on `Time.time`), so the BRYN-51 pause stops both the trigger and the spawning. The rush does not pause the wave or the boat.
+- The target is chosen at trigger time: an active, unstaffed (`GameState.IsStaffed == false`) building with a guest need and a building view. With several candidates one is picked at random. Without a candidate the rush is skipped with a `Debug.Log`.
+- Rush guests do not come by boat: `BoatController.SpawnPierGuest` spawns them at `PierStart` and they walk to `PierEnd` like boat guests, each with the single need of the target building. They are registered through `GuestManager.RegisterGuest(guest, needs)`, which never calls `WaveManager.TryTakePlannedNeeds`, so the wave plan and the `WaveRequestPanel` forecast do not change (the forecast does not announce the rush).
+- `WaveManager.AddExtraGuests` adds all 6 guests to `waveGuests` before the first one appears, so the wave cannot finish early and the rush guests count in the result and the reward. Rush guests that are never created or are destroyed on the pier are removed from the wave (`CancelExtraGuests`), so the wave cannot get stuck.
+- Events for future UI (BRYN-58/59/60): `SuddenRushEvents.SuddenRushStarted(BuildingType target)` and `SuddenRushEvents.SuddenRushEnded` (raised after the last rush guest has spawned). For now only `Debug.Log("Sudden rush at <building>!")`.
+- Save/resume (BRYN-51): `WaveSnapshot` stores `extraGuests`, `extraArrived`, `rushDone` and `rushTarget`. Rush guests on the island are saved like other guests. After loading, the boat brings only the missing planned guests and `SuddenRush` re-spawns the rush guests that had not reached the island yet. A rush saved before it started still happens at 45 s; a rush that already started is not repeated. Old saves load as "no rush yet".
+- Debug: `R` (in `GameStateTester`) triggers a rush immediately in any running wave, unless the previous rush still has guests that have not reached the island.

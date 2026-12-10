@@ -298,6 +298,30 @@ public class BoatController : MonoBehaviour
 
     }
 
+    // BRYN-56/57: hosť navyše (Sudden rush). Neprichádza loďou: objaví sa na vonkajšom konci móla (PierStart)
+    // a ide na ostrov (PierEnd) ako ostatní hostia. Loď naňho nečaká, preto nie je v zozname guests.
+    public GuestController SpawnPierGuest(List<GuestNeed> needs)
+    {
+        if (!ready || guestPrefab == null || GuestManager.Instance == null)
+        {
+            return null;
+        }
+
+        Sprite sprite = guestSprites != null && guestSprites.Length > 0
+            ? guestSprites[Random.Range(0, guestSprites.Length)]
+            : null;
+
+        GuestController guest = Instantiate(guestPrefab, FlatPosition(pierStart), Quaternion.identity);
+        guest.Setup(sprite, new[] { FlatPosition(pierEnd) }, guestSpeed, false);
+        if (!GuestManager.Instance.RegisterGuest(guest, needs))
+        {
+            Destroy(guest.gameObject);
+            return null;
+        }
+
+        return guest;
+    }
+
     // BRYN-51: pokračovanie rozbehnutej vlny po načítaní hry: loď privezie hostí, ktorí ešte nedošli na ostrov.
     public void ResumeWave(int remainingGuests)
     {

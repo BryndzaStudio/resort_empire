@@ -79,6 +79,15 @@ public class GameStateTester : MonoBehaviour
             Debug.Log($"Waves completed: {state.wavesCompleted}");
         }
 
+        // BRYN-56/57: R spustí Sudden rush hneď (počas bežiacej vlny).
+        if (Input.GetKeyDown(KeyCode.R))
+        {
+            if (SuddenRush.Instance != null)
+            {
+                SuddenRush.Instance.TriggerNow();
+            }
+        }
+
         if (Input.GetKeyDown(KeyCode.P))
         {
             var state = GameManager.Instance.CurrentState;
