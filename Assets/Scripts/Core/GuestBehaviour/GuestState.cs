@@ -12,8 +12,17 @@ public class GuestState
     public GuestNeed need;
     private int needIndex;
 
-    // BRYN-81: kedy hosť došiel na ostrov (koniec móla), Time.time. -1 = ešte nedošiel.
-    public float arrivedAt = -1f;
+    // BRYN-81: kedy hosť došiel na ostrov (koniec móla), Time.time.
+    // BRYN-51: po obnove uloženej vlny môže byť aj záporný (hosť prišiel ešte pred spustením hry),
+    // preto sa príchod zisťuje cez HasArrived, nie porovnaním s nulou.
+    private const float NotArrived = float.MinValue;
+    public float arrivedAt = NotArrived;
+    public bool HasArrived => arrivedAt > NotArrived;
+
+    // Spokojnosť hosťa = priemer zo všetkých jeho potrieb (0 až 100 %). Zapisuje ju WaveRating.
+    public float satisfactionSum;
+    public int satisfactionCount;
+    public float AverageSatisfaction => satisfactionCount > 0 ? satisfactionSum / satisfactionCount : 100f;
 
     public GuestState(int id, GuestNeed need)
     {

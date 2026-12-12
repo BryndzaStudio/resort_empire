@@ -20,6 +20,7 @@ public static class WaveRating
 
     private static readonly List<float> guestSatisfactions = new List<float>();
     private static readonly Dictionary<BuildingType, BuildingStats> buildingStats = new Dictionary<BuildingType, BuildingStats>();
+    private static readonly List<DepartingGuest> unhappyGuests = new List<DepartingGuest>(); // BRYN-85
     private static GameConfig defaults;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -60,6 +61,7 @@ public static class WaveRating
     {
         guestSatisfactions.Clear();
         buildingStats.Clear();
+        unhappyGuests.Clear();
     }
 
     private static void OnGuestServiceStarted(GuestState guest, BuildingState building, float waitSeconds)
@@ -67,6 +69,8 @@ public static class WaveRating
         GameConfig config = Config;
         float satisfaction = GuestSatisfaction(waitSeconds, config.satisfiedWaitSeconds, config.unhappyWaitSeconds);
         guestSatisfactions.Add(satisfaction);
+        guest.satisfactionSum += satisfaction;
+        guest.satisfactionCount++;
 
         if (!buildingStats.TryGetValue(building.type, out BuildingStats stats))
         {
@@ -107,15 +111,28 @@ public static class WaveRating
         return stars;
     }
 
-    // BRYN-85: derive a visual group from aggregate satisfaction, not individual guests.
-    public static int UnhappyDepartureCount(int guestsArrived, float satisfaction, GameConfig config)
+    // BRYN-85: hosť má splnené všetky potreby (volá GuestManager). Ak bol v priemere nespokojný,
+    // zapamätá sa a pred vyhodnotením vlny odíde na loď.
+    public static void GuestFinished(GuestState guest, string spriteName, Vector2 position)
     {
-        float threshold = config.minSatisfactionFor5Stars;
-        if (guestsArrived <= 0 || threshold <= 0f || satisfaction >= threshold) return 0;
+        if (guest.AverageSatisfaction >= Config.unhappyGuestBelow)
+        {
+            return;
+        }
 
-        float dissatisfaction = 1f - Mathf.Clamp01(satisfaction / threshold);
-        float fraction = Mathf.Clamp01(config.maxUnhappyDepartureFraction);
-        return Mathf.Clamp(Mathf.CeilToInt(guestsArrived * fraction * dissatisfaction), 0, guestsArrived);
+        unhappyGuests.Add(new DepartingGuest { spriteName = spriteName, position = position });
+        Debug.Log($"BRYN-85: hosť {guest.id} je nespokojný ({guest.AverageSatisfaction:0} %), pred koncom vlny odíde na loď.");
+    }
+
+    // BRYN-51: nespokojní hostia sa ukladajú spolu s rozbehnutou vlnou.
+    public static List<DepartingGuest> CaptureUnhappyGuests()
+    {
+        return new List<DepartingGuest>(unhappyGuests);
+    }
+
+    public static void RestoreUnhappyGuests(List<DepartingGuest> saved)
+    {
+        unhappyGuests.AddRange(saved);
     }
 
     // Doplní do výsledku vlny spokojnosť, hviezdičky a výsledky budov.
@@ -132,7 +149,7 @@ public static class WaveRating
         result.guestsRated = guestSatisfactions.Count;
         result.satisfaction = guestSatisfactions.Count > 0 ? sum / guestSatisfactions.Count : 0f;
         result.stars = Stars(result.satisfaction, config);
-        result.unhappyDepartures = UnhappyDepartureCount(result.guestsArrived, result.satisfaction, config);
+        result.unhappyDepartures = unhappyGuests.Count;
 
         result.buildings.Clear();
         GameManager manager = GameManager.Instance;

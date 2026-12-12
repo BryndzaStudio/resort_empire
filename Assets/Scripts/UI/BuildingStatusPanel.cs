@@ -241,7 +241,7 @@ public class BuildingStatusPanel : MonoBehaviour
         string content =
             $"<b>{buildingName}</b> | " +
             $"<color={color}>{status.ToString().ToUpperInvariant()}</color>\n" +
-            $"Kapacita: {building.occupied}/{building.capacity}" +
+            $"Kapacita: {view.GuestsInside}/{building.capacity}" +
             $" | Rad: {view.WaitingGuests}\n" +
             $"Personál: {(staffed ? "Áno" : "Nie")}";
 
