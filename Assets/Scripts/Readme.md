@@ -185,10 +185,11 @@ Click inside the Game view before using the controls.
 
 ## Unhappy departures after a wave (BRYN-85)
 
-- `WaveRating` calculates `WaveResult.unhappyDepartures` from aggregate satisfaction and the number of arrived guests. The visual share decreases linearly from `GameConfig.maxUnhappyDepartureFraction` (default 40% at zero satisfaction) to zero at the configured five-star threshold. Counts round up to whole characters and never exceed the wave size. With the default threshold of 80%, ten guests produce 4 / 2 / 0 departures at 0% / 40% / 80% satisfaction.
-- The result screen shows `Nespokojní: N`. After **Pokračovať**, the ship collects that many characters from the island end of the pier. They show the existing warning icon in their guest bubbles. With five stars nobody leaves unhappy; the fixed decorative departures no longer run during wave arrivals.
-- Departures are visual feedback only: they do not create needs, occupy buildings, change served/queue counters, reduce rewards or reduce future waves. Cosmetic sprite selection preserves the gameplay random state. A next wave requested while boarding is queued for the same ship, including after a resumed wave; without an active result screen, pickup starts after completion automatically.
-- The departure animation itself is not saved or replayed after restarting. It does not change the saved wave/guest simulation.
+- Unhappy guests are real guests of the wave: `WaveRating.GuestFinished` remembers everyone whose average satisfaction over all their needs is below `GameConfig.unhappyGuestBelow` (default 60%). `WaveResult.unhappyDepartures` is their count.
+- The boat stays docked until everyone is served. Then the unhappy guests leave their last building with the warning icon, walk along the path (`IslandPath`) to the pier and board, and the boat sails away. Only then is the wave evaluated (`WaveManager` state `Departing`) and the result screen shows `Nespokojní: N`. With no unhappy guests the boat leaves right away. The departure is not counted into the wave duration.
+- Departures are visual feedback only: they do not change served/queue counters, rewards or future waves.
+- Unhappy guests of a running wave are saved with it (`WaveSnapshot`). Closing the game during the departure replays it after loading.
+- Queues fold into rows of three (`BuildingView.GetQueuePosition`, slot fields in `IslandView`) so that they stay on land.
 
 ## Current limitations
 

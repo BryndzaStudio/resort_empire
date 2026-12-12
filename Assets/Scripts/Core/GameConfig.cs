@@ -48,8 +48,8 @@ public class GameConfig : ScriptableObject
     public int buildingBoostEnergyCost = 10;
 
     [Header("Unhappy departures (BRYN-85)")]
-    [Tooltip("Visual share of guests leaving at zero satisfaction, tapering to zero at the five-star threshold. No effect on rewards or future waves.")]
-    [Range(0f, 1f)] public float maxUnhappyDepartureFraction = 0.4f;
+    [Tooltip("Hosť s nižšou priemernou spokojnosťou (%) je nespokojný a pred vyhodnotením vlny odíde na loď. Na odmenu to nemá vplyv.")]
+    [Range(0f, 100f)] public float unhappyGuestBelow = 60f;
 
     // BRYN-63: Live queue bottleneck threshold.
     [Header("Building Status Monitoring (BRYN-63)")]

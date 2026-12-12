@@ -20,6 +20,13 @@ public class SortByY : MonoBehaviour
         UpdateOrder();
     }
 
+    // Zmena posunu počas hry (napr. keď hosť zíde z móla na ostrov).
+    public int OrderOffset
+    {
+        get => orderOffset;
+        set => orderOffset = value;
+    }
+
     private void LateUpdate()
     {
         if (everyFrame)

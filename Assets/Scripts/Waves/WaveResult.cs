@@ -1,6 +1,7 @@
 
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 // BRYN-52/54: Results of a completed wave.
 // BRYN-80/81: Guest satisfaction and star rating.
@@ -31,6 +32,14 @@ public class WaveResult
     public int calculatedCoinReward;
     // BRYN-71: Energy actually awarded after the wave.
     public int energyEarned;
+}
+
+// BRYN-85: nespokojný hosť, ktorý pred vyhodnotením vlny odíde na loď. Vyjde z budovy, kde ho obslúžili.
+[Serializable]
+public class DepartingGuest
+{
+    public string spriteName;
+    public Vector2 position;
 }
 
 // BRYN-83/84: Results for an individual building.
