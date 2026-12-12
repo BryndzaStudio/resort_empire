@@ -135,6 +135,9 @@ MonoBehaviour:
   foodIcon: {fileID: 21300000, guid: 2025289d25644e2408b3273536fe42f9, type: 3}
   drinkIcon: {fileID: 21300000, guid: 46f6e2ac6c16b97479fc213356738b9c, type: 3}
   roomIcon: {fileID: 21300000, guid: 4f05646f1aacffd439f44fed01b64929, type: 3}
+  relaxIcon: {fileID: 21300000, guid: 53a1c44b8614cf94698e18c2583a44cc, type: 3}
+  oceanViewIcon: {fileID: 21300000, guid: c000592284677184883f1478334d78bc, type: 3}
+  unhappyIcon: {fileID: 21300000, guid: b886d2ac75994fa48ba9ed687c91f85f, type: 3}
   bubbleSprite: {fileID: 21300000, guid: a68afa9ec86c7184689ae77276df8dfb, type: 3}
   heightAboveHead: 4
   bubbleScale: 1

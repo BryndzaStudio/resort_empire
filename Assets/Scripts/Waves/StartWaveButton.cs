@@ -5,6 +5,8 @@ using UnityEngine.UI;
 // WaveEvents.StartWaveRequested. The handler must stay trivial (BRYN-94:
 // wave animation within 100 ms of the click): no SaveGame, Instantiate
 // or Resources.Load here.
+// BRYN-47: ak je v scéne panel s požiadavkami vlny, klik ho len otvorí a vlna sa spustí
+// až po "Prijať" (panel zavolá StartWave). "Neprijať" tlačidlo necháva aktívne.
 [RequireComponent(typeof(Button))]
 public class StartWaveButton : MonoBehaviour
 {
@@ -32,6 +34,18 @@ public class StartWaveButton : MonoBehaviour
     }
 
     private void OnClick()
+    {
+        if (WaveRequestPanel.Instance != null)
+        {
+            WaveRequestPanel.Instance.Show(this);
+            return;
+        }
+
+        StartWave();
+    }
+
+    // Skutočný štart vlny (pôvodné správanie tlačidla).
+    public void StartWave()
     {
         button.interactable = false;
         WaveEvents.RaiseStartWaveRequested();

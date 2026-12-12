@@ -7,6 +7,9 @@ public class GuestNeedIcon : MonoBehaviour
     [SerializeField] private Sprite foodIcon;
     [SerializeField] private Sprite drinkIcon;
     [SerializeField] private Sprite roomIcon;
+    [SerializeField] private Sprite relaxIcon;      // BRYN-42: bazén
+    [SerializeField] private Sprite oceanViewIcon;  // BRYN-42: bungalovy
+    [SerializeField] private Sprite unhappyIcon; // BRYN-85: departure feedback, not a new need
 
     [Header("Bubble")]
     [SerializeField] private Sprite bubbleSprite;
@@ -35,6 +38,16 @@ public class GuestNeedIcon : MonoBehaviour
             return;
         }
 
+        ShowIcon(symbol);
+    }
+
+    public void ShowUnhappy()
+    {
+        if (unhappyIcon != null) ShowIcon(unhappyIcon);
+    }
+
+    private void ShowIcon(Sprite symbol)
+    {
         CreateVisualsIfNeeded();
 
         SpriteRenderer guestRenderer = GetComponent<SpriteRenderer>();
@@ -97,6 +110,10 @@ public class GuestNeedIcon : MonoBehaviour
                 return drinkIcon;
             case GuestNeed.Room:
                 return roomIcon;
+            case GuestNeed.Relax:
+                return relaxIcon;
+            case GuestNeed.OceanView:
+                return oceanViewIcon;
             default:
                 return null;
         }

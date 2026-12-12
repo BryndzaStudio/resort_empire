@@ -85,16 +85,66 @@ public class GameManager : MonoBehaviour
     {
         if (CurrentState != null)
         {
+            // BRYN-51: spolu so stavom hry sa uloží aj priebeh rozbehnutej vlny.
+            if (WaveManager.Instance != null)
+            {
+                CurrentState.wave = WaveManager.Instance.CaptureSnapshot();
+            }
             SaveSystem.Save(CurrentState);
         }
     }
 
-    private void OnApplicationPause(bool paused)
+    // BRYN-51: pauza hry. Pri zatvorení alebo skrytí hry sa zastaví herný čas (timeScale = 0), takže stoja
+    // všetky časovače na Time.deltaTime, Time.time a WaitForSeconds: vlna, hostia, vybavovanie, loď.
+    // Po návrate hra pokračuje od miesta, kde skončila, a čas na pozadí sa nepripočíta (žiadny offline príjem).
+    // Ukladanie ani časovače na realtime (hudba, animácia počítadiel) to nerozbije, tie od timeScale nezávisia.
+    private float timeScaleBeforePause = 1f;
+
+    public bool IsPaused => applicationPaused;
+
+    public void SetPaused(bool paused)
     {
+        if (paused == applicationPaused)
+        {
+            return;
+        }
+
         applicationPaused = paused;
         if (paused)
         {
-            SaveGame();
+            SaveGame(); // uloženie sa pri pozastavení vykoná vždy
+            timeScaleBeforePause = Time.timeScale > 0f ? Time.timeScale : 1f;
+            Time.timeScale = 0f;
+        }
+        else
+        {
+            Time.timeScale = timeScaleBeforePause;
+        }
+
+        AudioListener.pause = paused;
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        SetPaused(paused);
+    }
+
+#if !UNITY_EDITOR
+    // Na zariadení: strata fokusu (napr. Android) pauzuje rovnako. V Editore by pauzovalo pri každom
+    // kliknutí mimo okna Game, preto sa tam testuje klávesou (GameStateTester).
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        SetPaused(!hasFocus);
+    }
+#endif
+
+    // Pri zničení manažéra (napr. zastavenie Play počas pauzy) vrátime čas a zvuk do normálu.
+    private void OnDestroy()
+    {
+        if (Instance == this && applicationPaused)
+        {
+            Time.timeScale = timeScaleBeforePause;
+            AudioListener.pause = false;
         }
     }
 

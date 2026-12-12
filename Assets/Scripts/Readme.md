@@ -20,6 +20,7 @@ These controls work while the game is running in Unity Play mode, provided the `
 | S   | Save the current game state                       |
 | N   | Add one completed wave (temporary, BRYN-26)       |
 | W   | Transfer one worker to the empty unlocked building |
+| R   | Trigger a Sudden rush now in the running wave (BRYN-56/57) |
 | P   | Print the current game state in the Unity Console |
 
 Click inside the Game view before using the controls.
@@ -127,7 +128,7 @@ Click inside the Game view before using the controls.
 - `Assets/Prefabs/UI/SettingsPanel.prefab` má vlastný Canvas (Overlay, `sortingOrder` 200, nad `BuildingUpgradePanel` so 100). `SettingsButton` ho vytvorí z prefabu (serialized `Panel Prefab`, bez `Resources.Load`) pri prvom otvorení, potom ho len zapína a vypína. Stmavené pozadie zachytáva kliky (nedá sa ťuknúť na budovy) a ťuknutím naň sa panel zavrie. Hra pod panelom beží ďalej.
 - Panel má dva nezávislé prepínače: `Zvuky` a `Hudba` (zapnuté = `state_ok`, vypnuté = stlmený obrázok a text `Vyp`).
 - `GameAudioSettings` (statická trieda) drží `SoundMuted` a `MusicMuted` a udalosť `Changed`. Ukladá sa cez `PlayerPrefs` (`settings.soundMuted`, `settings.musicMuted`) pri každej zmene, nie do `GameState` ani `resort_save.json`. Názov nie je `AudioSettings`, lebo ten patrí Unity.
-- Projekt zatiaľ neobsahuje žiadny zvuk ani audio súbory. Pridané je len nastavenie a napojenie.
+- Hudba a zvuky sú v `Assets/Audio` (BRYN-17, BRYN-31, BRYN-53, pozri sekciu Hudba a zvuky).
 
 ### Ako napojiť vlastný zvuk
 1. Pridaj `AudioSource` s tvojím zvukom alebo hudbou.
@@ -153,6 +154,42 @@ Click inside the Game view before using the controls.
 - BRYN-40: nový člen personálu sa objaví v novej budove. Pri odomknutí budovy `GameState.ActivateBuilding` pridá pracovníka priamo do nej (ostatné priradenia sa nemenia). `BuildingView` zistí, že sa budova práve zmenila zo staveniska na hotovú a dostala pracovníka, a namiesto `+1 personál` ukáže `Nový personál!`.
 - BRYN-91: zmena sa zobrazí do 100 ms. Text je vytvorený vopred a len sa zapne v tom istom frame, v ktorom `BuildingView` zmenu zistí (kontroluje ju každý frame, takže najneskôr o 1 frame). Na konci frame sa do Console vypíše `BRYN-91: ... zobrazený za X ms`, nad 100 ms varovanie.
 
+## Hudba a zvuky (BRYN-17, BRYN-31, BRYN-53)
+
+- Objekt `GameAudio` v `SampleScene` má komponenty `MusicPlayer` a `SoundEffects`. Skladby a zvuk sa priraďujú v Inspectore.
+- BRYN-17: mimo vlny (pred prvou vlnou a medzi vlnami) hrá v slučke pokojná hudba `Assets/Audio/Music/music_relax.mp3`.
+- BRYN-53: počas vlny (`WaveManager.IsWaveRunning`) hrá živšia hudba `Assets/Audio/Music/music_wave.mp3`. Pri štarte vlny sa skladby plynulo prelnú (`Crossfade Seconds`, 2 s), po skončení vlny späť. Obe skladby hrajú stále a menia sa len hlasitosti: pokojná po vlne pokračuje, živšia začne pri každej vlne od začiatku.
+- BRYN-31: po úspešnom upgrade budovy `BuildingUpgradePanel` vyvolá statickú udalosť `BuildingUpgraded(budova)` a `SoundEffects` prehrá `Assets/Audio/Sfx/upgrade_sound.mp3`.
+- Hudba aj zvuky rešpektujú prepínače v Nastaveniach (BRYN-18): `MusicPlayer` a `SoundEffects` si pre každý `AudioSource` pridajú `AudioChannel` (`Music` / `Sound`).
+- Hudba má v nastaveniach importu `Load Type = Streaming`, aby sa celá skladba nenačítavala do pamäte.
+- Autori (Pixabay, Pixabay Content License, uvedenie autora nie je povinné): `music_relax.mp3` – Music and Wallpaper: „Hawai Tropical Music Background“; `music_wave.mp3` – Vadim Makes Sound: „Atlas Kenya“; `upgrade_sound.mp3` – Pixabay.
+
+## Zvýraznenie boostnutej budovy (BRYN-32)
+
+- Kým je budova boostnutá (BRYN-72, do konca vlny), za ňou pulzuje zlatá žiara a budova sa v rovnakom rytme zafarbí do zlatista. Po skončení boostu sa vráti do pôvodného vzhľadu.
+- Veľkosť žiary závisí od levelu budovy: level 1 = o 45 % väčšia ako obrázok budovy, level 2 = o 60 %, level 3 = o 75 %. Keďže sa počíta z obrázka, väčšia budova má aj väčšiu žiaru.
+- `BoostHighlight` si pridáva `BuildingView` sám v `Awake`, prefab ani scéna sa nemenia. Žiara je mäkký kruh vytvorený v kóde, vycentrovaný na obrázok budovy. Vzhľad (rýchlosť pulzu, veľkosti podľa levelu, farby) sa dolaďuje konštantami na začiatku `BoostHighlight.cs`.
+
+## Odporúčanie upgradu po vlne (BRYN-55)
+
+- Po každej vlne `ResultScreen` pod stĺpcami „Čo vyšlo“ / „Čo treba vylepšiť“ zobrazí `Odporúčanie: ...` z `UpgradeAdvisor`.
+- Návrh sa týka najdlhšieho bottlenecku (budova s najdlhším priemerným čakaním spomedzi bottleneckov z BRYN-83/84). Poradie: bez personálu → presunúť tam pracovníka (zadarmo); inak, ak nie je na max. leveli → vylepšiť na ďalší level s cenou (a koľko mincí chýba, počíta sa už s odmenou za vlnu); na max. leveli → použiť boost v ďalšej vlne.
+- Bez bottlenecku: „Všade sa čakalo krátko – zatiaľ netreba nič vylepšovať.“ (slovo bottleneck sa hráčovi nezobrazuje).
+
+## Verified existing behavior (BRYN-76, BRYN-77, BRYN-78, BRYN-79)
+
+- BRYN-76 / BRYN-77: energy does not regenerate offline, and spent energy is not refunded.
+- BRYN-78: five stars are achievable without boosts; a normal starting wave completed with five stars and no actions during the wave in Unity Play Mode.
+- BRYN-79: wave ratings never fall below one star, including when the player takes no action; low satisfaction does not cause a loss.
+- These stories were verified as already implemented. No gameplay changes or new test files were needed.
+
+## Unhappy departures after a wave (BRYN-85)
+
+- `WaveRating` calculates `WaveResult.unhappyDepartures` from aggregate satisfaction and the number of arrived guests. The visual share decreases linearly from `GameConfig.maxUnhappyDepartureFraction` (default 40% at zero satisfaction) to zero at the configured five-star threshold. Counts round up to whole characters and never exceed the wave size. With the default threshold of 80%, ten guests produce 4 / 2 / 0 departures at 0% / 40% / 80% satisfaction.
+- The result screen shows `Nespokojní: N`. After **Pokračovať**, the ship collects that many characters from the island end of the pier. They show the existing warning icon in their guest bubbles. With five stars nobody leaves unhappy; the fixed decorative departures no longer run during wave arrivals.
+- Departures are visual feedback only: they do not create needs, occupy buildings, change served/queue counters, reduce rewards or reduce future waves. Cosmetic sprite selection preserves the gameplay random state. A next wave requested while boarding is queued for the same ship, including after a resumed wave; without an active result screen, pickup starts after completion automatically.
+- The departure animation itself is not saved or replayed after restarting. It does not change the saved wave/guest simulation.
+
 ## Current limitations
 
 - Workers have one slot per unlocked building; named staff and multiple slots are outside prototype scope.
@@ -169,3 +206,28 @@ Click inside the Game view before using the controls.
 - `SaveSystem.Deserialize` repairs missing, duplicate, locked or excess assignments while preserving valid assignments, currencies, levels and wave progress. Legacy worker counts are reconciled with the prototype rule. Transfers use the existing save mechanism.
 - `GameConfig.unstaffedUtilization` defaults to `0.33`; staffed buildings run at `1.0`. `BuildingView.ServiceSeconds` combines this with the existing boost. `GuestManager` reads the effective duration every frame, so moving a worker changes ongoing service immediately without resetting progress.
 - `StaffAllocationPanel` builds uGUI/TMP controls using the sprites already assigned to `BuildingUpgradePanel`. No prefab, scene, input-system or package changes are needed.
+
+## Sudden rush (BRYN-56, BRYN-57)
+
+- `SuddenRush` creates itself at startup (like `WaveProgressTracker`); no scene or prefab changes. Parameters are constants at the top of `SuddenRush.cs`: wave 2 (`wavesCompleted + 1`), 45 s after wave start, 6 guests, spread over 10 s (first guest immediately, then every 2 s).
+- Time is wave time (`WaveManager.ElapsedSeconds`, based on `Time.time`), so the BRYN-51 pause stops both the trigger and the spawning. The rush does not pause the wave or the boat.
+- The target is chosen at trigger time: an active, unstaffed (`GameState.IsStaffed == false`) building with a guest need and a building view. With several candidates one is picked at random. Without a candidate the rush is skipped with a `Debug.Log`.
+- Rush guests do not come by boat: `BoatController.SpawnPierGuest` spawns them at `PierStart` and they walk to `PierEnd` like boat guests, each with the single need of the target building. They are registered through `GuestManager.RegisterGuest(guest, needs)`, which never calls `WaveManager.TryTakePlannedNeeds`, so the wave plan and the `WaveRequestPanel` forecast do not change (the forecast does not announce the rush).
+- `WaveManager.AddExtraGuests` adds all 6 guests to `waveGuests` before the first one appears, so the wave cannot finish early and the rush guests count in the result and the reward. Rush guests that are never created or are destroyed on the pier are removed from the wave (`CancelExtraGuests`), so the wave cannot get stuck.
+- Events for future UI (BRYN-58/59/60): `SuddenRushEvents.SuddenRushStarted(BuildingType target)` and `SuddenRushEvents.SuddenRushEnded` (raised after the last rush guest has spawned). For now only `Debug.Log("Sudden rush at <building>!")`.
+- Save/resume (BRYN-51): `WaveSnapshot` stores `extraGuests`, `extraArrived`, `rushDone` and `rushTarget`. Rush guests on the island are saved like other guests. After loading, the boat brings only the missing planned guests and `SuddenRush` re-spawns the rush guests that had not reached the island yet. A rush saved before it started still happens at 45 s; a rush that already started is not repeated. Old saves load as "no rush yet".
+- Debug: `R` (in `GameStateTester`) triggers a rush immediately in any running wave, unless the previous rush still has guests that have not reached the island.
+
+## Sudden rush UI (BRYN-58, BRYN-59, BRYN-60)
+
+- `SuddenRushUi` creates itself at startup (like `WaveProgressTracker`) and builds its own uGUI/TMP canvas in code; no scene or prefab changes. All tuning constants (phase length, sorting order, sizes, colors, glow pulse) are at the top of `SuddenRushUi.cs`.
+- On `SuddenRushEvents.SuddenRushStarted` a rush phase of `PhaseSeconds` (20 s) of game time (`Time.time`) starts, so the BRYN-51 pause freezes it. The phase ends after 20 s or on `WaveFinished`. `SuddenRushEnded` (last rush guest spawned) does not change the UI.
+- Canvas: Screen Space Overlay, 1920x1080, match 0.5, inside a `SafeAreaFitter` container, `sortingOrder = 85` (above the HUD, below `WaveRequestPanel` 90, building panels 100/150, Settings 200 and `PurchaseConfirmationPanel` 1000).
+- BRYN-58 banner: top center, 120 units below the safe-area top (under the top bar and Settings, between the wave forecast and the guest counters), 700x80, red with white text "Náhly nával: <building>!" (`WaveRating.DisplayName`). It does not block taps (`raycastTarget = false`, `CanvasGroup.blocksRaycasts = false`). Short zoom-in and a gentle pulse; it is shown only for `BannerSeconds` (4 s of game time) and fades and shrinks during the last 0.5 s, so it does not cover the target building for the whole phase. Every `SuddenRushStarted` (resume, debug `R`) shows it again for 4 s.
+- BRYN-59 glow: `SuddenRushHighlight` is added to the target building's GameObject in code (`GuestManager.Instance.GetBuildingView`) and destroyed at the end of the phase; `BuildingView` is unchanged. It uses the soft circle from `BoostHighlight.GetGlowSprite()` (now `internal`) in red, larger, faster and one sorting layer behind the golden boost glow, so both are visible together. It tints the building only while no boost is active (otherwise `BoostHighlight` owns the building color).
+- BRYN-60 prompt: bottom center, built lazily on the first rush (so `BuildingUpgradePanel.Instance` sprites are available). Buttons use `ButtonSprite` / `SecondaryButtonSprite`; the panel uses `PanelSprite` only if it has 9-slice borders (`popup_panel.png` currently has none and would be distorted at 740x210), otherwise a cream fallback color. Layout: non-modal (no blocker, the wave keeps running), 740x210, scaled down (min 0.65) when the screen is too narrow to keep clear of the Building status panel (left) and Start Wave (right). Buttons:
+  - **Presunúť personál sem** opens `StaffAllocationPanel.Show(target)`; disabled during pause.
+  - **Použiť energiu (-N)** goes through `PurchaseConfirmationPanel` and `BuildingView.TryActivateBoost`, re-validated after confirmation like the boost in `BuildingUpgradePanel`. Disabled with a reason when energy is short, the boost is already active or the building has no view. With 0 energy the event still works (AC8): the other options remain.
+  - **Ignorovať** only hides the prompt; the rush arrives normally.
+  - The prompt hides on a choice (confirmed boost, Ignore), when the target becomes staffed, at the end of the phase or on `WaveFinished`.
+- Save/resume: the UI stores nothing. After loading, `SuddenRush.RestoreFrom` raises `SuddenRushStarted` again (only if rush guests are still missing); the phase restarts from 20 s and the single banner/glow is reused (no duplicates). The debug key `R` behaves the same.

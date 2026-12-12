@@ -19,6 +19,8 @@ public class WaveResult
     public int guestsRated;
     public float satisfaction;
     public int stars;
+    // BRYN-85: visual departures only; never deducted from served guests or rewards.
+    public int unhappyDepartures;
 
     // BRYN-83/84: Building performance
     public List<BuildingWaveResult> buildings =

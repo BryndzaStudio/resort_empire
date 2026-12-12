@@ -29,6 +29,18 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
     private BuildingState state;
     private int shownCapacity = -1;
     private int shownOccupied = -1;
+    // BRYN-62/63/66: Live building status.
+    private readonly BuildingStatusMonitor statusMonitor =
+        new BuildingStatusMonitor();
+
+    private SpriteRenderer capacityBadgeRenderer;
+
+    private static readonly Color BottleneckBadgeColor =
+        new Color(0.85f, 0.12f, 0.12f, 0.95f);
+
+    public BuildingStatus LiveStatus => statusMonitor.Status;
+    public QueueReason LiveQueueReason => statusMonitor.Reason;
+    public int WaitingGuests => statusMonitor.WaitingCount;
 
     // BRYN-25: obrázky podľa levelu (lv1, lv2, lv3) a level, ktorý je práve zobrazený.
     private Sprite[] levelSprites;
@@ -95,6 +107,9 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         spriteRenderer = GetComponent<SpriteRenderer>();
         clickArea = gameObject.AddComponent<BoxCollider2D>();
         CreateCapacityBadge();
+
+        // BRYN-32: zlatá pulzujúca žiara, kým je budova boostnutá.
+        gameObject.AddComponent<BoostHighlight>().Init(this, spriteRenderer);
     }
 
     // BRYN-24: ťuknutie na budovu otvorí panel s vylepšením.
@@ -120,11 +135,13 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
     private void OnEnable()
     {
         WaveEvents.WaveFinished += OnWaveFinished;
+        WaveEvents.StartWaveRequested += ResetBuildingStatus;
     }
 
     private void OnDisable()
     {
         WaveEvents.WaveFinished -= OnWaveFinished;
+        WaveEvents.StartWaveRequested -= ResetBuildingStatus;
     }
 
     // BRYN-72: Cost comes from the shared GameConfig.
@@ -251,6 +268,7 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         }
 
         UpdateStaffedLook();
+        UpdateLiveStatus();
     }
 
     // BRYN-22: Odznak s pracovníkom je farebný, ak je budova obsluhovaná, inak tmavý.
@@ -380,10 +398,12 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         badge.SetParent(transform, false);
         badge.localScale = compensation * BadgeDiameter;
 
-        SpriteRenderer badgeRenderer = badgeObject.AddComponent<SpriteRenderer>();
-        badgeRenderer.sprite = GetCircleSprite();
-        badgeRenderer.color = BadgeColor;
-        badgeRenderer.sortingOrder = BadgeSortingOrder;
+        capacityBadgeRenderer =
+    badgeObject.AddComponent<SpriteRenderer>();
+
+        capacityBadgeRenderer.sprite = GetCircleSprite();
+        capacityBadgeRenderer.color = BadgeColor;
+        capacityBadgeRenderer.sortingOrder = BadgeSortingOrder;
 
         GameObject textObject = new GameObject("CapacityText");
         textObject.transform.SetParent(transform, false);
@@ -413,6 +433,60 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
             staffChange = gameObject.AddComponent<StaffChangeIndicator>();
             staffChange.Init(compensation, TextSortingOrder + 1);
         }
+    }
+
+    // BRYN-62/63/66: Evaluate the current building status.
+    private void UpdateLiveStatus()
+    {
+        GameManager manager = GameManager.Instance;
+        GuestManager guestManager = GuestManager.Instance;
+
+        if (!state.isActive || manager == null ||
+            manager.CurrentState == null ||
+            guestManager == null)
+        {
+            ResetBuildingStatus();
+            return;
+        }
+
+        int waiting = guestManager.GetWaitingGuestCount(state);
+
+        bool staffed = manager.CurrentState.IsStaffed(state);
+
+        float unstaffedRate = manager.Config != null
+            ? manager.Config.unstaffedUtilization
+            : 0.33f;
+
+        bool staffLimited = !staffed && unstaffedRate < 1f;
+
+        int threshold = manager.Config != null
+            ? Mathf.Max(1, manager.Config.queueWarningThreshold)
+            : 2;
+
+        statusMonitor.Update(
+            waiting,
+            state.occupied,
+            state.capacity,
+            staffLimited,
+            threshold
+        );
+
+        // BRYN-63: Highlight problematic buildings.
+        if (capacityBadgeRenderer != null)
+        {
+            capacityBadgeRenderer.color =
+                LiveStatus == BuildingStatus.Bottleneck
+                    ? BottleneckBadgeColor
+                    : BadgeColor;
+        }
+    }
+
+    private void ResetBuildingStatus()
+    {
+        statusMonitor.Reset();
+
+        if (capacityBadgeRenderer != null)
+            capacityBadgeRenderer.color = BadgeColor;
     }
 
     // Jednoduchý biely kruh s vyhladenou hranou, veľký presne 1 jednotku.

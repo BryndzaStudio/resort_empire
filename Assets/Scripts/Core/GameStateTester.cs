@@ -3,6 +3,7 @@ using UnityEngine;
 
 public class GameStateTester : MonoBehaviour
 {
+#if UNITY_EDITOR
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.C))
@@ -62,12 +63,29 @@ public class GameStateTester : MonoBehaviour
             GameManager.Instance.TryTransferStaff(source, target);
         }
 
+        // BRYN-51: simulácia zatvorenia hry v Editore: K prepne pozastavenie / obnovenie (ako na Androide).
+        if (Input.GetKeyDown(KeyCode.K))
+        {
+            GameManager manager = GameManager.Instance;
+            manager.SetPaused(!manager.IsPaused);
+            Debug.Log(manager.IsPaused ? "Hra pozastavená (timeScale = 0)." : "Hra obnovená.");
+        }
+
         // BRYN-26: dočasné testovanie odomykania: N pridá jednu dokončenú vlnu.
         if (Input.GetKeyDown(KeyCode.N))
         {
             var state = GameManager.Instance.CurrentState;
             state.wavesCompleted++;
             Debug.Log($"Waves completed: {state.wavesCompleted}");
+        }
+
+        // BRYN-56/57: R spustí Sudden rush hneď (počas bežiacej vlny).
+        if (Input.GetKeyDown(KeyCode.R))
+        {
+            if (SuddenRush.Instance != null)
+            {
+                SuddenRush.Instance.TriggerNow();
+            }
         }
 
         if (Input.GetKeyDown(KeyCode.P))
@@ -92,4 +110,5 @@ public class GameStateTester : MonoBehaviour
             }
         }
     }
+#endif
 }

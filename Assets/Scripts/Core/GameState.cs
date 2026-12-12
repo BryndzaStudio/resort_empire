@@ -18,6 +18,9 @@ public class GameState
     // BRYN-26: počet dokončených vĺn (míľnik na odomknutie budov). Starý save ho nemá, preto začína na 0.
     public int wavesCompleted;
 
+    // BRYN-51: priebeh rozbehnutej vlny (po vypnutí a zapnutí hry vlna pokračuje). Starý save ho nemá = žiadna vlna.
+    public WaveSnapshot wave = new WaveSnapshot();
+
     public GameState(int startingCoins, int startingEnergy, int startingResortValue)
     {
         coins = startingCoins;

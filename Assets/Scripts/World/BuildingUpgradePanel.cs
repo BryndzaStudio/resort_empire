@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -7,16 +8,28 @@ using UnityEngine.UI;
 // Upgrade je okamžitý: zvýši level, odpočíta mince a uloží hru. Obrázok a kapacitu budovy
 // prepne BuildingView sám, mince v HUD prepíše TopBarHud.
 // Skript patrí na prázdny objekt UpgradePanel v scéne. UI sa vytvára v kóde, HUD prefaby sa nemenia.
+// BRYN-31: po úspešnom upgrade vyvolá udalosť BuildingUpgraded (napr. pre zvukový efekt).
 public class BuildingUpgradePanel : MonoBehaviour
 {
     public static BuildingUpgradePanel Instance { get; private set; }
+
+    // BRYN-31: budova bola práve vylepšená (level je už nový).
+    public static event Action<BuildingState> BuildingUpgraded;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetEvents()
+    {
+        BuildingUpgraded = null;
+    }
 
     [Header("Sprity z Assets/Art/ui (nepovinné, bez nich sa použijú farby)")]
     [SerializeField] private Sprite panelSprite;   // popup_panel
     [SerializeField] private Sprite buttonSprite;  // btn_primary
     [SerializeField] private Sprite closeSprite;   // btn_close
     [SerializeField] private Sprite coinSprite;    // icon_coin (Assets/Art/horny-panel), zobrazí sa pri cene
+    [SerializeField] private Sprite secondaryButtonSprite;
 
+    public Sprite SecondaryButtonSprite => secondaryButtonSprite;
     // BRYN-27: sprity využíva aj BuildingUnlockPanel.
     public Sprite PanelSprite => panelSprite;
     public Sprite ButtonSprite => buttonSprite;
@@ -122,7 +135,7 @@ public class BuildingUpgradePanel : MonoBehaviour
         RectTransform buttonTextRect = (RectTransform)buttonText.transform;
         buttonTextRect.anchorMax = new Vector2(cost < 0 ? 0.95f : 0.55f, buttonTextRect.anchorMax.y);
 
-        titleText.text = DisplayName(building.type);
+        titleText.text = WaveRating.DisplayName(building.type);
         if (cost < 0)
         {
             infoText.text = $"Level {building.level} (maximum)\nMiesta: {building.capacity}\n{staff}";
@@ -212,36 +225,112 @@ public class BuildingUpgradePanel : MonoBehaviour
         return true;
     }
 
+    // BRYN-68: Confirm the purchase before spending coins.
     private void Upgrade()
     {
-        if (building == null || !CanUpgrade(out _))
+        GameManager manager = GameManager.Instance;
+
+        if (manager == null ||
+            manager.CurrentState == null ||
+            building == null ||
+            !CanUpgrade(out _))
         {
             return;
         }
 
-        GameManager.Instance.CurrentState.coins -= BuildingState.UpgradeCost(building.level);
-        building.level++;
-        GameManager.Instance.SaveGame();
-        Refresh();
+        GameState state = manager.CurrentState;
+        BuildingState target = building;
+
+        int currentLevel = target.level;
+        int cost = BuildingState.UpgradeCost(currentLevel);
+
+        PurchaseConfirmationPanel.Show(
+            $"Naozaj chceš vylepšiť budovu " +
+            $"{WaveRating.DisplayName(target.type)} " +
+            $"na level {currentLevel + 1}?",
+
+            cost,
+            "mincí",
+
+            () =>
+            {
+                // Revalidate the purchase after confirmation.
+                if (manager == null ||
+                    manager.CurrentState != state ||
+                    building != target ||
+                    !target.isActive ||
+                    !state.buildings.Contains(target) ||
+                    target.level != currentLevel ||
+                    BuildingState.UpgradeCost(target.level) != cost ||
+                    !CanUpgrade(out _))
+                {
+                    return false;
+                }
+
+                state.coins -= cost;
+                target.level++;
+
+                manager.SaveGame();
+
+                BuildingUpgraded?.Invoke(target);
+
+                Refresh();
+
+                return true;
+            }
+        );
     }
     // BRYN-72: Activate a speed boost for the selected building.
+    // BRYN-68: Confirm the purchase before spending energy.
     private void Boost()
     {
-        if (selectedView == null)
-            return;
+        GameManager manager = GameManager.Instance;
 
-        if (selectedView.TryActivateBoost())
-            Refresh();
-    }
-    private static string DisplayName(BuildingType type)
-    {
-        return type switch
+        if (manager == null ||
+            manager.CurrentState == null ||
+            selectedView == null ||
+            !selectedView.CanActivateBoost)
         {
-            BuildingType.Restaurant => "Reštaurácia",
-            BuildingType.BeachBar => "Beach bar",
-            BuildingType.Reception => "Recepcia",
-            _ => type.ToString()
-        };
+            return;
+        }
+
+        GameState state = manager.CurrentState;
+        BuildingView targetView = selectedView;
+        BuildingState target = targetView.State;
+
+        int cost = targetView.BoostEnergyCost;
+
+        PurchaseConfirmationPanel.Show(
+            $"Naozaj chceš aktivovať boost pre budovu " +
+            $"{WaveRating.DisplayName(target.type)}?\n\n" +
+            "Čas obsluhy sa skráti o 50 %.",
+
+            cost,
+            "energie",
+
+            () =>
+            {
+                if (manager == null ||
+                    manager.CurrentState != state ||
+                    targetView == null ||
+                    selectedView != targetView ||
+                    building != target ||
+                    targetView.State != target ||
+                    !state.buildings.Contains(target) ||
+                    targetView.BoostEnergyCost != cost ||
+                    !targetView.CanActivateBoost)
+                {
+                    return false;
+                }
+
+                if (!targetView.TryActivateBoost())
+                    return false;
+
+                Refresh();
+
+                return true;
+            }
+        );
     }
 
     private void ShowStaff()
