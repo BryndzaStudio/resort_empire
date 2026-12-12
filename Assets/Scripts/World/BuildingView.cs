@@ -28,7 +28,7 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
     private Transform badge;
     private BuildingState state;
     private int shownCapacity = -1;
-    private int shownOccupied = -1;
+    private int shownInside = -1;
     // BRYN-62/63/66: Live building status.
     private readonly BuildingStatusMonitor statusMonitor =
         new BuildingStatusMonitor();
@@ -74,6 +74,10 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
     public BuildingType Type { get; private set; }
     public BuildingState State => state;
 
+    // Hostia, ktorí sú naozaj vnútri. Miesto sa im rezervuje (state.occupied) už pri príchode na ostrov,
+    // ale hráčovi ukazujeme len tých, čo k budove naozaj došli.
+    public int GuestsInside => GuestManager.Instance != null ? GuestManager.Instance.GetInsideGuestCount(state) : 0;
+
     private float baseServiceSeconds = 10f;
     private bool isBoostActive;
 
@@ -94,12 +98,20 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
     }
 
     private Vector2 guestEntranceOffset;
+    private Vector2 guestQueueStart;
     private Vector2 guestQueueStep;
+    private Vector2 guestQueueRowStep;
+    private const int QueueColumns = 3;
     public Vector3 GuestEntrancePosition => transform.position + (Vector3)guestEntranceOffset;
 
+    // Rad sa skladá do krátkych radov za sebou (ako had), aby dlhý rad nesiahal až do mora.
+    // Každý ďalší hosť stojí hneď vedľa predošlého, pri posune sa pohne len o jedno miesto.
     public Vector3 GetQueuePosition(int index)
     {
-        return GuestEntrancePosition + (Vector3)(guestQueueStep * (index + 1));
+        int row = index / QueueColumns;
+        int column = index % QueueColumns;
+        if (row % 2 == 1) column = QueueColumns - 1 - column;
+        return GuestEntrancePosition + (Vector3)(guestQueueStart + guestQueueStep * column + guestQueueRowStep * row);
     }
 
     private void Awake()
@@ -223,7 +235,8 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
     // badgeLocalPosition: vlastná pozícia odznaku pod budovou, null = automaticky nad budovou.
     public void Setup(BuildingType type, Sprite sprite, Vector2? badgeLocalPosition = null,
         float serviceSeconds = 10f, Vector2? entranceOffset = null, Vector2? queueStep = null,
-        Sprite[] sprites = null, Sprite construction = null, bool flip = false)
+        Sprite[] sprites = null, Sprite construction = null, bool flip = false,
+        Vector2? queueStart = null, Vector2? queueRowStep = null)
     {
         flipSprite = flip;
         Type = type;
@@ -242,6 +255,8 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         isBoostActive = false;
         guestEntranceOffset = entranceOffset ?? new Vector2(0f, 0.1f);
         guestQueueStep = queueStep ?? new Vector2(1.25f, -0.65f);
+        guestQueueStart = queueStart ?? guestQueueStep;
+        guestQueueRowStep = queueRowStep ?? new Vector2(-1.25f, -0.65f);
         if (state != null)
         {
             ShowVisual();
@@ -249,7 +264,7 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         }
     }
 
-    // Ak sa isActive, level, obsadené miesta alebo kapacita v stave hry zmenia, obrázok a text sa prepíšu sami.
+    // Ak sa isActive, level, počet hostí vnútri alebo kapacita v stave hry zmenia, obrázok a text sa prepíšu sami.
     private void Update()
     {
         if (state == null)
@@ -262,7 +277,7 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
             ShowVisual();
         }
 
-        if (state.isActive && (state.capacity != shownCapacity || state.occupied != shownOccupied))
+        if (state.isActive && (state.capacity != shownCapacity || GuestsInside != shownInside))
         {
             ShowCapacity();
         }
@@ -372,7 +387,7 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         }
     }
 
-    // Zobrazí text v tvare obsadené/kapacita, napr. "0/6".
+    // Zobrazí text v tvare hostia vnútri/kapacita, napr. "0/6".
     private void ShowCapacity()
     {
         if (state == null)
@@ -381,16 +396,17 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         }
 
         shownCapacity = state.capacity;
-        shownOccupied = state.occupied;
-        capacityText.text = shownOccupied + "/" + shownCapacity;
+        shownInside = GuestsInside;
+        capacityText.text = shownInside + "/" + shownCapacity;
     }
 
     // Kruh aj text vytvárame v kóde, aby sa nemusel meniť prefab Building.
     private void CreateCapacityBadge()
     {
-        // Budova má scale 0.7, deti by sa zmenšili s ňou. Vyrovnáme to,
-        // aby konštanty hore platili vo world jednotkách.
-        Vector3 parentScale = transform.localScale;
+        // Budova má scale 0.7 a vlastný scale môže mať aj jej anchor (napr. Anchor_Pool je nižší).
+        // Deti by sa zmenšili alebo sploštili s nimi. Vyrovnáme celkový scale (lossyScale),
+        // aby konštanty hore platili vo world jednotkách a odznaky boli pri každej budove rovnaké.
+        Vector3 parentScale = transform.lossyScale;
         Vector3 compensation = new Vector3(1f / parentScale.x, 1f / parentScale.y, 1f);
 
         GameObject badgeObject = new GameObject("CapacityBadge");

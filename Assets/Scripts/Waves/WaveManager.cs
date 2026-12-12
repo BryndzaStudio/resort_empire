@@ -26,14 +26,18 @@ public class WaveManager : MonoBehaviour
              "Zvyšok do 90 s je rezerva na plavbu lode a chôdzu po móle.")]
     [Range(0f, 75f)][SerializeField] private float arrivalSpread = 60f;
 
-    // Fázy vlny: nič sa nedeje / hostia prichádzajú / hostia už nepribúdajú, čakáme na prázdne rady.
+    // Fázy vlny: nič sa nedeje / hostia prichádzajú / hostia už nepribúdajú, čakáme na prázdne rady /
+    // všetci sú vybavení, nespokojní hostia odchádzajú na loď (BRYN-85).
     private enum WaveState
     {
         Idle,
         Arriving,
-        WaitingForQueues
+        WaitingForQueues,
+        Departing
     }
 
+    private BoatController boat;
+    private float serviceEndTime; // kedy bol vybavený posledný hosť (odchod lode sa do trvania vlny nepočíta)
     private WaveState state = WaveState.Idle;
     private int waveGuests;
     private int arrivedGuests;
@@ -71,7 +75,7 @@ public class WaveManager : MonoBehaviour
     // Pridá hostí navyše do bežiacej vlny. Volá sa pred ich objavením, aby vlna medzitým neskončila.
     public bool AddExtraGuests(int count)
     {
-        if (!IsWaveRunning || count <= 0)
+        if (!IsWaveRunning || state == WaveState.Departing || count <= 0)
         {
             return false;
         }
@@ -240,6 +244,7 @@ public class WaveManager : MonoBehaviour
         {
             snapshot.guests = GuestManager.Instance.CaptureGuests();
         }
+        snapshot.unhappyGuests = WaveRating.CaptureUnhappyGuests(); // BRYN-85
         return snapshot;
     }
 
@@ -271,16 +276,17 @@ public class WaveManager : MonoBehaviour
         waveStartTime = Time.time - saved.elapsedSeconds;
         servedGuestsAtStart = CurrentServed() - saved.servedGuests;
         WaveRating.BeginWave();
+        WaveRating.RestoreUnhappyGuests(saved.unhappyGuests); // BRYN-85
         state = arrivedGuests < waveGuests ? WaveState.Arriving : WaveState.WaitingForQueues;
 
-        BoatController boat = FindAnyObjectByType<BoatController>();
+        boat = FindAnyObjectByType<BoatController>();
         if (boat != null && GuestManager.Instance != null)
         {
             GuestManager.Instance.RestoreGuests(saved.guests, boat.SpawnRestoredGuest);
         }
-        // Loď privezie len lodných hostí, hostí navyše dopustí SuddenRush.
+        // Loď privezie len lodných hostí, hostí navyše dopustí SuddenRush. Ak už došli všetci, loď len čaká pri móle.
         int boatRemaining = (waveGuests - extraGuests) - (arrivedGuests - extraArrived);
-        if (boat != null && state == WaveState.Arriving && boatRemaining > 0)
+        if (boat != null)
         {
             boat.ResumeWave(boatRemaining);
         }
@@ -420,6 +426,18 @@ public class WaveManager : MonoBehaviour
     {
         if (state == WaveState.WaitingForQueues && AllQueuesEmpty())
         {
+            // BRYN-85: pred vyhodnotením ešte odídu nespokojní hostia a loď odpláva. Bez lode sa vlna vyhodnotí hneď.
+            serviceEndTime = Time.time;
+            state = WaveState.Departing;
+            boat = FindAnyObjectByType<BoatController>();
+            if (boat != null)
+            {
+                boat.StartDeparture(WaveRating.CaptureUnhappyGuests());
+            }
+        }
+
+        if (state == WaveState.Departing && (boat == null || !boat.IsDeparting))
+        {
             FinishWave();
         }
     }
@@ -467,7 +485,7 @@ public class WaveManager : MonoBehaviour
         {
             guestsArrived = arrivedGuests,
             guestsServed = servedThisWave,
-            durationSeconds = Time.time - waveStartTime,
+            durationSeconds = serviceEndTime - waveStartTime,
             finishedAtRealtime = Time.realtimeSinceStartup
         };
 

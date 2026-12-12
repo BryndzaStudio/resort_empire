@@ -62,6 +62,18 @@ public class GuestManager : MonoBehaviour
             : 0;
     }
 
+    // Koľko hostí je naozaj vnútri budovy (práve sa obsluhujú). Na rozdiel od BuildingState.occupied
+    // nepočíta hostí, ktorí majú miesto rezervované, ale k budove ešte len idú.
+    public int GetInsideGuestCount(BuildingState state)
+    {
+        int count = 0;
+        foreach (Visit visit in visits)
+        {
+            if (visit.serving && visit.building != null && visit.building.queue.Building == state) count++;
+        }
+        return count;
+    }
+
     // BRYN-62: Get the view of a registered building.
     public BuildingView GetBuildingView(BuildingState state)
     {
@@ -187,7 +199,7 @@ public class GuestManager : MonoBehaviour
         Visit visit = FindVisit(guest);
         if (visit == null) return false;
         if (visit.building != null) return true;
-        if (visit.state.arrivedAt < 0f) visit.state.arrivedAt = Time.time; // BRYN-81
+        if (!visit.state.HasArrived) visit.state.arrivedAt = Time.time; // BRYN-81
 
         // BRYN-46: hosť, ktorému sa zatiaľ nenašla budova, neodíde. Ostane čakať a Update to skúša znova.
         AssignToBuilding(visit);
@@ -241,7 +253,7 @@ public class GuestManager : MonoBehaviour
             visit.serviceProgress = 0f;
             visit.view.gameObject.SetActive(false);
             // BRYN-81: čakanie končí začiatkom obsluhy (čas obsluhy sa do spokojnosti nepočíta).
-            float wait = visit.state.arrivedAt >= 0f ? Time.time - visit.state.arrivedAt : 0f;
+            float wait = visit.state.HasArrived ? Time.time - visit.state.arrivedAt : 0f;
             GuestServiceStarted?.Invoke(visit.state, visit.building.queue.Building, wait);
         });
     }
@@ -271,7 +283,7 @@ public class GuestManager : MonoBehaviour
             // BRYN-46: hosť, ktorý došiel na ostrov a ešte nemá budovu, to skúša znova a nikdy neodíde.
             if (visit.building == null)
             {
-                if (visit.state.arrivedAt >= 0f) AssignToBuilding(visit);
+                if (visit.state.HasArrived) AssignToBuilding(visit);
                 continue;
             }
 
@@ -310,6 +322,10 @@ public class GuestManager : MonoBehaviour
 
         visits.Remove(visit);
         guests.Remove(visit.state);
+        if (visit.view != null)
+        {
+            WaveRating.GuestFinished(visit.state, SpriteName(visit.view), visit.view.transform.position);
+        }
         if (GuestStatistics.Instance != null) GuestStatistics.Instance.GuestServed();
         if (visit.view != null) Destroy(visit.view.gameObject);
         PromoteNext(finished, next);
@@ -342,7 +358,7 @@ public class GuestManager : MonoBehaviour
         var saved = new List<SavedGuest>();
         foreach (Visit visit in visits)
         {
-            if (visit.view == null || visit.state.arrivedAt < 0f) continue;
+            if (visit.view == null || !visit.state.HasArrived) continue;
 
             int order = SavedGuest.OrderNoBuilding;
             if (visit.building != null)
@@ -352,16 +368,17 @@ public class GuestManager : MonoBehaviour
                     : queueIndex >= 0 ? queueIndex : SavedGuest.OrderEntering;
             }
 
-            Sprite sprite = visit.view.GetComponent<SpriteRenderer>().sprite;
             saved.Add(new SavedGuest
             {
                 needs = new List<GuestNeed>(visit.state.needs),
                 needIndex = visit.state.NeedIndex,
                 position = visit.view.transform.position,
-                spriteName = sprite != null ? sprite.name : "",
+                spriteName = SpriteName(visit.view),
                 serving = visit.serving,
                 serviceProgress = visit.serviceProgress,
                 waitedSeconds = Time.time - visit.state.arrivedAt,
+                satisfactionSum = visit.state.satisfactionSum,
+                satisfactionCount = visit.state.satisfactionCount,
                 order = order
             });
         }
@@ -381,6 +398,8 @@ public class GuestManager : MonoBehaviour
 
             var state = new GuestState(nextGuestId++, data.needs, data.needIndex);
             state.arrivedAt = Time.time - data.waitedSeconds;
+            state.satisfactionSum = data.satisfactionSum;
+            state.satisfactionCount = data.satisfactionCount;
             var visit = new Visit { state = state, view = view };
             guests.Add(state);
             visits.Add(visit);
@@ -417,6 +436,12 @@ public class GuestManager : MonoBehaviour
         visit.view.transform.position = building.view.GuestEntrancePosition;
         visit.view.gameObject.SetActive(false);
         return true;
+    }
+
+    private static string SpriteName(GuestController guest)
+    {
+        Sprite sprite = guest.GetComponent<SpriteRenderer>().sprite;
+        return sprite != null ? sprite.name : "";
     }
 
     private static int IndexOf(IReadOnlyList<GuestState> list, GuestState state)

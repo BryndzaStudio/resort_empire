@@ -16,6 +16,7 @@ public class WaveSnapshot
     public float elapsedSeconds;  // koľko herného času vlna beží (bez času, keď bola hra zatvorená)
     public List<NeedList> plan = new List<NeedList>();        // plán potrieb vlny (BRYN-47)
     public List<SavedGuest> guests = new List<SavedGuest>();  // hostia na ostrove
+    public List<DepartingGuest> unhappyGuests = new List<DepartingGuest>(); // vybavení, ale nespokojní (BRYN-85)
 
     // BRYN-56/57: Sudden rush. Starý save ich nemá = žiadny rush (0 / false).
     public int extraGuests;          // hostia navyše mimo plánu, už zarátaní vo waveGuests
@@ -42,6 +43,8 @@ public class SavedGuest
     public bool serving;           // práve sa obsluhuje v budove
     public float serviceProgress;  // postup obsluhy 0 až 1
     public float waitedSeconds;    // ako dlho už čaká na aktuálnu potrebu (spokojnosť, BRYN-81)
+    public float satisfactionSum;  // spokojnosť z už vybavených potrieb (BRYN-85)
+    public int satisfactionCount;
 
     // Poradie pri obnove: najprv obsluhovaní (obsadia miesta), potom tí, čo idú do budovy,
     // potom rad v pôvodnom poradí a nakoniec hostia bez budovy.

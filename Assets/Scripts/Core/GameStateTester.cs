@@ -71,6 +71,13 @@ public class GameStateTester : MonoBehaviour
             Debug.Log(manager.IsPaused ? "Hra pozastavená (timeScale = 0)." : "Hra obnovená.");
         }
 
+        // F zrýchli hru 10x a späť, aby sa pri testovaní nemuselo čakať na koniec vlny.
+        if (Input.GetKeyDown(KeyCode.F) && !GameManager.Instance.IsPaused)
+        {
+            Time.timeScale = Time.timeScale > 1f ? 1f : 10f;
+            Debug.Log($"Rýchlosť hry: {Time.timeScale}x");
+        }
+
         // BRYN-26: dočasné testovanie odomykania: N pridá jednu dokončenú vlnu.
         if (Input.GetKeyDown(KeyCode.N))
         {
