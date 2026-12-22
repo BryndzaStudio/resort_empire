@@ -44,6 +44,23 @@ public class IslandView : MonoBehaviour
         public Vector2 badgeLocalPosition;
     }
 
+#if UNITY_EDITOR
+    // SPA je zatiaľ iba vizuálny náhľad, bez herného stavu.
+    [SerializeField] private SpriteRenderer spaPreview;
+    [SerializeField] private Sprite[] spaLevels;
+    private BuildingState previewReception;
+
+    private void LateUpdate()
+    {
+        if (previewReception == null || spaPreview == null || spaLevels == null || spaLevels.Length == 0)
+            return;
+
+        int index = Mathf.Clamp(previewReception.level - 1, 0, spaLevels.Length - 1);
+        if (spaPreview.sprite != spaLevels[index])
+            spaPreview.sprite = spaLevels[index];
+    }
+#endif
+
     [SerializeField] private BuildingView buildingPrefab;
     [SerializeField] private List<BuildingSlot> slots = new List<BuildingSlot>();
 
@@ -65,6 +82,9 @@ public class IslandView : MonoBehaviour
             Destroy(view.gameObject);
         }
         spawnedBuildings.Clear();
+#if UNITY_EDITOR
+        previewReception = null;
+#endif
 
         if (GameManager.Instance == null || GameManager.Instance.CurrentState == null)
         {
@@ -76,6 +96,9 @@ public class IslandView : MonoBehaviour
         {
             // Nedokončené budovy (isActive = false) zobrazí BuildingView ako stavenisko
             // a po dokončení sa samy prepnú na hotovú budovu.
+#if UNITY_EDITOR
+            if (building.type == BuildingType.Reception) previewReception = building;
+#endif
             BuildingSlot slot = slots.Find(s => s.type == building.type);
             if (slot == null || slot.anchor == null)
             {

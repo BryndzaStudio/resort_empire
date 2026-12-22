@@ -31,6 +31,8 @@ public class StartWaveButton : MonoBehaviour
     public void SetInteractable(bool value)
     {
         button.interactable = value;
+        // Vypnuté tlačidlo by v pravom dolnom rohu zakrývalo časť lode.
+        gameObject.SetActive(value);
     }
 
     private void OnClick()
@@ -47,7 +49,7 @@ public class StartWaveButton : MonoBehaviour
     // Skutočný štart vlny (pôvodné správanie tlačidla).
     public void StartWave()
     {
-        button.interactable = false;
+        SetInteractable(false);
         WaveEvents.RaiseStartWaveRequested();
     }
 }

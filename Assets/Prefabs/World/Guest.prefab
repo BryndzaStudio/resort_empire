@@ -107,7 +107,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SortByY
   everyFrame: 1
-  orderOffset: 1000
+  orderOffset: 0
 --- !u!114 &3208321524617317675
 MonoBehaviour:
   m_ObjectHideFlags: 0

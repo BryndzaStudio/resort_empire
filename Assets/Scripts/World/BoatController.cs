@@ -2,56 +2,32 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-// BRYN-20: Animácia lode pri ľavom móle: príchod hostí, odchod hostí a odplávanie.
-// Pohyb je len medzi bodmi (waypointy), bez fyziky. Hostí k budovám nepriraďuje.
-// Dráha hostí vedie presne medzi objektmi PierStart a PierEnd pod Pier_Left (prefab Island),
-// miesto zastavenia lode sa odvodzuje z veľkosti a polohy móla.
+// BRYN-20: Hostia medzi palubou a ostrovom prejdú cez PierStart a PierEnd.
+[RequireComponent(typeof(BoatMotion))]
 public class BoatController : MonoBehaviour
 {
     [Header("Hostia")]
     [SerializeField] private GuestController guestPrefab;
     [SerializeField] private Sprite[] guestSprites;
+    [SerializeField] private Sprite[] vipSprites;
     [Range(1, 3)][SerializeField] private int arrivingGuests = 2;   // koľko hostí vystúpi z lode (mimo vlny; počas vlny určuje WaveManager)
     [Range(1, 3)][SerializeField] private int departingGuests = 2;  // decorative guests in non-wave mode only
     [SerializeField] private float guestInterval = 0.8f;   // odstup medzi hosťami (s)
     [SerializeField] private float guestSpeed = 2f;        // rýchlosť chôdze po móle
-    [SerializeField] private Vector2 guestBoardOffset = new Vector2(0.6f, 0.9f); // kde na lodi hosť nastupuje/vystupuje (od stredu lode, smerom k móle)
 
     [Header("Loď")]
-    [SerializeField] private float boatSpeed = 4f;
     [SerializeField] private float dockPause = 1f;         // pauza pri móle (po zastavení, medzi príchodom a odchodom, po nastúpení)
     [SerializeField] private float cycleInterval = 10f;    // pauza po odplávaní, kým sa cyklus zopakuje
-    // Smer plavby (provou dopredu): loď príde zľava hore a odpláva doprava dole.
-    // Spawn aj odchod sa nájdu automaticky tak, aby bola loď celá mimo záberu kamery (aj po zmene jej veľkosti).
-    [SerializeField] private Vector2 approachDirection = new Vector2(0.87f, -0.49f);
-    [SerializeField] private float offscreenMargin = 1f;   // rezerva za okrajom záberu
     // BRYN-49: true = loď čaká mimo záberu na WaveEvents.StartWaveRequested a prebehne jeden cyklus.
     // false = správa sa ako predtým (cyklus sa spustí sám a opakuje).
     [SerializeField] private bool startOnWaveRequest = true;
 
     [Header("Mólo")]
-    [SerializeField] private string pierName = "Pier_Left";
-    // Dráha hostí po móle: presne z pozícií týchto dvoch prázdnych objektov pod Pier_Left (v prefabe Island).
-    // Posúvaj ich v Scene view, hosť pôjde presne po nich (pri odchode opačne). Žiadne ďalšie offsety.
-    [SerializeField] private Transform pierStart; // vonkajší koniec móla pri lodi
-    [SerializeField] private Transform pierEnd;   // koniec móla pri ostrove
+    [SerializeField] private Transform pierStart;
+    [SerializeField] private Transform pierEnd;
 
-    // Dokovanie lode: bod v relatívnych súradniciach obrázka móla ((0,0) = ľavý dolný roh, (1,1) = pravý horný),
-    // takže sa mení spolu s veľkosťou a polohou móla.
-    [SerializeField] private Vector2 dockPoint = new Vector2(0.108f, 0.161f);      // stred ľavej dolnej hrany vonkajšieho konca móla
-    // Vzdialenosť stredu lode od dockPoint v jednotkách sveta (nezávisí od veľkosti móla, len od lode).
-    // Smeruje von z móla do mora, takže loď mólo neprekrýva.
-    [SerializeField] private Vector2 dockOffset = new Vector2(-1f, -1.75f);
-
-    private const float FallbackDistance = 40f; // keď nie je ortografická kamera
-
-    private SpriteRenderer boatRenderer;
-    private SpriteRenderer pier;
-
-    // BRYN-94: body sa spočítajú vopred v Start(), po kliknutí sa už nič nepočíta.
-    private Vector3 dockPosition;
-    private Vector3 offscreenStart;
-    private Vector3 offscreenExit;
+    private BoatMotion motion;
+    private Sprite[] Passengers => motion.Vip ? vipSprites : guestSprites;
     private bool ready;
     private bool running;
     // BRYN-52: ďalšia vlna bola spustená, kým loď ešte odchádzala z predošlej. Loď ju odplaví hneď potom.
@@ -65,28 +41,19 @@ public class BoatController : MonoBehaviour
 
     private void Start()
     {
-        boatRenderer = GetComponent<SpriteRenderer>();
-        pier = FindPier();
-        if (pier == null || pierStart == null || pierEnd == null)
+        motion = GetComponent<BoatMotion>();
+        if (pierStart == null || pierEnd == null || guestPrefab == null)
         {
-            Debug.LogWarning($"BoatController: Chýba objekt '{pierName}' alebo nie sú priradené Pier Start / Pier End, loď sa nespustí.");
+            Debug.LogWarning("BoatController: Chýba mólo alebo prefab hosťa.");
             gameObject.SetActive(false);
             return;
         }
 
-        dockPosition = DockPosition();
-        offscreenStart = OffscreenPoint(dockPosition, -approachDirection);
-        offscreenExit = OffscreenPoint(dockPosition, approachDirection);
+        motion.Prepare(FlatPosition(pierStart), FlatPosition(pierEnd));
         ready = true;
 
-        if (startOnWaveRequest)
-        {
-            transform.position = offscreenStart;
-        }
-        else
-        {
-            StartCoroutine(Run());
-        }
+        if (startOnWaveRequest) TryStartTrips();
+        else StartCoroutine(Run());
     }
 
     // Pri opätovnom zapnutí lode sa cyklus spustí znova (pri prvom zapnutí to robí Start).
@@ -96,12 +63,8 @@ public class BoatController : MonoBehaviour
         if (startOnWaveRequest)
         {
             WaveEvents.StartWaveRequested += OnStartWaveRequested;
-            if (ready)
-            {
-                transform.position = offscreenStart;
-            }
         }
-        else if (pier != null)
+        else if (ready)
         {
             StartCoroutine(Run());
         }
@@ -112,6 +75,11 @@ public class BoatController : MonoBehaviour
     {
         WaveEvents.StartWaveRequested -= OnStartWaveRequested;
         StopAllCoroutines();
+        if (ready && motion != null) motion.Hide();
+#if UNITY_EDITOR
+        if (hiddenButton != null) hiddenButton.SetInteractable(true);
+        previewIndex = -1;
+#endif
         running = false;
         waveQueued = false;
         departureRequested = false;
@@ -126,14 +94,12 @@ public class BoatController : MonoBehaviour
         guests.Clear();
     }
 
-    private void OnDestroy()
-    {
-        StopAllCoroutines();
-    }
-
     // BRYN-49/94: handler kliknutia. Nič ťažké: len spustí cyklus, prvý pohyb lode sa vykoná hneď.
     private void OnStartWaveRequested()
     {
+#if UNITY_EDITOR
+        EndPreview();
+#endif
         waveQueued = true;
         TryStartTrips();
     }
@@ -184,8 +150,7 @@ public class BoatController : MonoBehaviour
 
     private IEnumerator BringGuests(int count, float interval)
     {
-        transform.position = offscreenStart;
-        yield return MoveTo(dockPosition);
+        yield return motion.Sail(true);
         yield return new WaitForSeconds(dockPause);
         yield return SendGuests(count, false, interval);
     }
@@ -212,7 +177,7 @@ public class BoatController : MonoBehaviour
         leavingGuests.Clear();
 
         yield return new WaitForSeconds(dockPause);
-        yield return MoveTo(offscreenExit);
+        yield return motion.Sail(false);
         IsDeparting = false;
     }
 
@@ -222,7 +187,7 @@ public class BoatController : MonoBehaviour
         GuestNeedIcon icon = guest.GetComponent<GuestNeedIcon>();
         if (icon != null) icon.ShowUnhappy();
 
-        Vector3[] pierPath = { FlatPosition(pierStart), transform.position + (Vector3)guestBoardOffset };
+        Vector3[] pierPath = { FlatPosition(pierStart), motion.BoardingPoint };
         guest.MoveTo(FlatPosition(pierEnd), () => guest.BoardBoat(pierPath));
         leavingGuests.Add(guest);
     }
@@ -240,9 +205,7 @@ public class BoatController : MonoBehaviour
     // Jeden cyklus: príchod lode, vystúpenie hostí, nastúpenie hostí, odplávanie.
     private IEnumerator RunCycle(int arrivingCount, float arrivingInterval)
     {
-        transform.position = offscreenStart;
-
-        yield return MoveTo(dockPosition);
+        yield return motion.Sail(true);
         yield return new WaitForSeconds(dockPause);
 
         yield return SendGuests(arrivingCount, false, arrivingInterval);
@@ -251,29 +214,20 @@ public class BoatController : MonoBehaviour
         yield return SendGuests(departingGuests, true, guestInterval);
         yield return new WaitForSeconds(dockPause);
 
-        yield return MoveTo(offscreenExit);
-    }
-
-    // Pohyb lode k cieľu konštantnou rýchlosťou.
-    private IEnumerator MoveTo(Vector3 target)
-    {
-        while (this != null && transform.position != target)
-        {
-            transform.position = Vector3.MoveTowards(transform.position, target, boatSpeed * Time.deltaTime);
-            yield return null;
-        }
+        yield return motion.Sail(false);
     }
 
     // Pošle hostí jedného po druhom a počká, kým všetci dokončia cestu po móle.
     // Sprity sa miešajú, takže v jednej skupine sa neopakuje ten istý hosť (kým sú k dispozícii).
-    private IEnumerator SendGuests(int count, bool departing, float interval)
+    private IEnumerator SendGuests(int count, bool departing, float interval, bool preview = false)
     {
-        List<Sprite> sprites = ShuffledSprites();
+        // Náhľad ukáže všetky postavy v pevnom poradí a nemení náhodný plán hry.
+        List<Sprite> sprites = preview ? new List<Sprite>(Passengers) : ShuffledSprites();
 
         for (int i = 0; i < count; i++)
         {
             Sprite sprite = sprites.Count > 0 ? sprites[i % sprites.Count] : null;
-            SpawnGuest(sprite, departing);
+            SpawnGuest(sprite, departing, preview);
 
             // Po poslednom hosťovi už nečakáme, aby sa príchod zbytočne nepredlžoval.
             if (i < count - 1)
@@ -290,9 +244,9 @@ public class BoatController : MonoBehaviour
 
     // Príchod: hosť začne na lodi a ide na koniec móla pri ostrove.
     // Odchod: hosť začne na konci móla pri ostrove a ide k lodi.
-    private void SpawnGuest(Sprite sprite, bool departing)
+    private void SpawnGuest(Sprite sprite, bool departing, bool preview)
     {
-        Vector3 boardPoint = transform.position + (Vector3)guestBoardOffset;
+        Vector3 boardPoint = motion.BoardingPoint;
         Vector3 start = FlatPosition(pierStart);
         Vector3 end = FlatPosition(pierEnd);
 
@@ -301,11 +255,11 @@ public class BoatController : MonoBehaviour
 
 
         GuestController guest = Instantiate(guestPrefab, spawnPoint, Quaternion.identity);
-        guest.Setup(sprite, path, guestSpeed, departing);
+        guest.Setup(sprite, path, guestSpeed, departing, preview);
 
         // BRYN-43: Assign a need and show its icon when the guest spawns.
         // Departing guests do not receive new needs.
-        if (!departing && GuestManager.Instance != null)
+        if (!preview && !departing && GuestManager.Instance != null)
         {
             GuestManager.Instance.RegisterGuest(guest);
         }
@@ -346,6 +300,9 @@ public class BoatController : MonoBehaviour
             return;
         }
 
+#if UNITY_EDITOR
+        EndPreview();
+#endif
         running = true;
         StartCoroutine(ResumeRoutine(remainingGuests));
     }
@@ -360,7 +317,7 @@ public class BoatController : MonoBehaviour
         }
         else
         {
-            transform.position = dockPosition; // všetci už došli, loď len čaká pri móle
+            motion.Dock(); // všetci už došli, loď len čaká pri móle
         }
 
         yield return WaitAndLeave();
@@ -383,14 +340,9 @@ public class BoatController : MonoBehaviour
 
     private Sprite FindSprite(string spriteName)
     {
-        if (guestSprites != null)
-        {
-            foreach (Sprite sprite in guestSprites)
-            {
-                if (sprite != null && sprite.name == spriteName) return sprite;
-            }
-        }
-        return null;
+        // Pri obnovení aj odchode môže byť na ostrove hosť z inej lode.
+        return System.Array.Find(guestSprites, s => s != null && s.name == spriteName)
+            ?? System.Array.Find(vipSprites, s => s != null && s.name == spriteName);
     }
 
     // Obsluha v budovách pokračuje nezávisle od odplávania lode.
@@ -403,11 +355,7 @@ public class BoatController : MonoBehaviour
     // Náhodne zamiešaný zoznam spritov hostí.
     private List<Sprite> ShuffledSprites()
     {
-        List<Sprite> list = new List<Sprite>();
-        if (guestSprites != null)
-        {
-            list.AddRange(guestSprites);
-        }
+        var list = new List<Sprite>(Passengers);
 
         for (int i = list.Count - 1; i > 0; i--)
         {
@@ -418,63 +366,79 @@ public class BoatController : MonoBehaviour
         return list;
     }
 
-    private SpriteRenderer FindPier()
-    {
-        GameObject pierObject = GameObject.Find(pierName);
-        return pierObject != null ? pierObject.GetComponent<SpriteRenderer>() : null;
-    }
-
-    // Stred lode pri móle: bod na hrane móla posunutý do mora o pevný odstup.
-    private Vector3 DockPosition()
-    {
-        return BoundsPoint(pier, dockPoint) + (Vector3)dockOffset;
-    }
-
     // Pozícia objektu vo svete, kde z = 0 (všetko je v rovine 2D).
     private static Vector3 FlatPosition(Transform target)
     {
         return new Vector3(target.position.x, target.position.y, 0f);
     }
 
-    // Prepočíta relatívny bod na obrázku móla na súradnice vo svete.
-    private static Vector3 BoundsPoint(SpriteRenderer pierRenderer, Vector2 relative)
-    {
-        Bounds bounds = pierRenderer.bounds;
-        return new Vector3(
-            bounds.min.x + bounds.size.x * relative.x,
-            bounds.min.y + bounds.size.y * relative.y,
-            0f
-        );
-    }
+#if UNITY_EDITOR
+    private int previewIndex = -1;
+    private StartWaveButton hiddenButton;
 
-    // Prvý bod na priamke od "from" v danom smere, v ktorom je loď celá mimo záberu kamery.
-    private Vector3 OffscreenPoint(Vector3 from, Vector2 direction)
+    // 1–3 ukážu loď pri móle, T prehrá jazdu, 0 obnoví pôvodnú hru.
+    public void PreviewBoat(int index, bool sail)
     {
-        Vector2 step = direction.normalized;
-        Camera cam = Camera.main;
-        if (cam == null || !cam.orthographic)
+        if (!ready || !startOnWaveRequest || running ||
+            (WaveManager.Instance != null && WaveManager.Instance.IsWaveRunning)) return;
+
+        if (index < 0 && !sail)
         {
-            return from + (Vector3)(step * FallbackDistance);
+            EndPreview();
+            return;
         }
 
-        Vector3 extents = boatRenderer.bounds.extents;
-        float halfWidth = cam.orthographicSize * cam.aspect + extents.x + offscreenMargin;
-        float halfHeight = cam.orthographicSize + extents.y + offscreenMargin;
-        Vector3 center = cam.transform.position;
-
-        Vector3 point = from;
-        for (int i = 0; i < 300; i++)
+        if (Time.timeScale <= 0f) return;
+        if (previewIndex < 0)
         {
-            if (Mathf.Abs(point.x - center.x) > halfWidth || Mathf.Abs(point.y - center.y) > halfHeight)
-            {
-                break;
-            }
-
-            point += (Vector3)step;
+            var result = FindAnyObjectByType<ResultScreen>();
+            if (result != null && result.IsShown) return;
+            if (WaveRequestPanel.Instance != null) WaveRequestPanel.Instance.Hide();
+            hiddenButton = FindAnyObjectByType<StartWaveButton>();
+            if (hiddenButton != null) hiddenButton.SetInteractable(false);
         }
+        else CancelPreviewTrip();
 
-        return point;
+        previewIndex = sail ? Mathf.Max(0, previewIndex) : index;
+        motion.Prepare(FlatPosition(pierStart), FlatPosition(pierEnd), previewIndex);
+        if (sail) StartCoroutine(PreviewTrip());
+        else motion.Dock();
     }
+
+    private void OnGUI()
+    {
+        if (previewIndex < 0) return;
+        GUI.Box(new Rect(12f, Screen.height - 42f, 340f, 30f),
+            $"Loď {previewIndex + 1}     |     1–3 výber     |     T plavba     |     0 späť do hry");
+    }
+
+    private IEnumerator PreviewTrip()
+    {
+        yield return motion.Sail(true);
+        yield return new WaitForSeconds(dockPause);
+        yield return SendGuests(Passengers.Length, false, guestInterval, true);
+        yield return new WaitForSeconds(dockPause);
+        yield return motion.Sail(false);
+    }
+
+    private void CancelPreviewTrip()
+    {
+        StopAllCoroutines();
+        foreach (GuestController guest in guests)
+            if (guest != null) Destroy(guest.gameObject);
+        guests.Clear();
+    }
+
+    private void EndPreview()
+    {
+        if (previewIndex < 0) return;
+        CancelPreviewTrip();
+        previewIndex = -1;
+        motion.Prepare(FlatPosition(pierStart), FlatPosition(pierEnd));
+        if (hiddenButton != null) hiddenButton.SetInteractable(true);
+        hiddenButton = null;
+    }
+#endif
 
     // V Scene view je stále vidieť dráhu hostí: PierStart (zelená guľa) a PierEnd (červená guľa).
     // Dajú sa podľa nich pohodlne posúvať.
@@ -496,24 +460,5 @@ public class BoatController : MonoBehaviour
 
         Gizmos.color = Color.red;
         Gizmos.DrawSphere(end, 0.25f);
-    }
-
-    // Pri označenej lodi ukáže aj miesto zastavenia a smer plavby.
-    private void OnDrawGizmosSelected()
-    {
-        SpriteRenderer pierRenderer = FindPier();
-        if (pierRenderer == null)
-        {
-            return;
-        }
-
-        Vector3 edge = BoundsPoint(pierRenderer, dockPoint);
-        Vector3 dock = edge + (Vector3)dockOffset;
-        Vector3 along = (Vector3)approachDirection.normalized * 10f;
-
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(dock, 0.4f);
-        Gizmos.DrawLine(dock - along, dock + along);
-        Gizmos.DrawLine(edge, dock);
     }
 }

@@ -4,8 +4,36 @@ using UnityEngine;
 public class GameStateTester : MonoBehaviour
 {
 #if UNITY_EDITOR
+    public static bool TestingUpgrades { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetUpgradeTest() => TestingUpgrades = false;
+
     private void Update()
     {
+        int boat = Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1) ? 0
+            : Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2) ? 1
+            : Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3) ? 2 : -1;
+        bool sail = Input.GetKeyDown(KeyCode.T);
+        if (boat >= 0 || sail || Input.GetKeyDown(KeyCode.Alpha0) || Input.GetKeyDown(KeyCode.Keypad0))
+        {
+            var controller = FindAnyObjectByType<BoatController>();
+            if (controller != null) controller.PreviewBoat(boat, sail);
+        }
+
+        if (Input.GetKeyDown(KeyCode.F8))
+        {
+            var state = GameManager.Instance.CurrentState;
+            TestingUpgrades = true;
+            state.coins = Mathf.Max(state.coins, 20000);
+            foreach (var building in state.buildings)
+            {
+                building.isActive = true;
+            }
+            state.EnsureStaffing();
+            Debug.Log("Test vylepšení do LV5. Ukladanie je vypnuté do konca Play Mode.");
+        }
+
         if (Input.GetKeyDown(KeyCode.C))
         {
             GameManager.Instance.CurrentState.coins += 100;
@@ -30,12 +58,14 @@ public class GameStateTester : MonoBehaviour
             Debug.Log("Saved game manually.");
         }
 
-        // BRYN-25: testovanie vizuálneho progresu: L zvýši level všetkých budov (3 sa vráti na 1).
+        // L cyklicky prepína dostupné úrovne.
         if (Input.GetKeyDown(KeyCode.L))
         {
-            foreach (var building in GameManager.Instance.CurrentState.buildings)
+            var buildings = GameManager.Instance.CurrentState.buildings;
+            int current = buildings.Find(b => b.type == BuildingType.Reception)?.level ?? 1;
+            foreach (var building in buildings)
             {
-                building.level = building.level % 3 + 1;
+                building.level = TestingUpgrades ? current % 5 + 1 : building.level % 3 + 1;
             }
             Debug.Log("Changed level of all buildings.");
         }

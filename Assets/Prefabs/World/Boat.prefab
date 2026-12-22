@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 568162266763265398}
   - component: {fileID: 1609989017574436786}
   - component: {fileID: 4275558974179654978}
+  - component: {fileID: 4443092438156804706}
   - component: {fileID: 224423485305674961}
   m_Layer: 0
   m_Name: Boat
@@ -29,7 +30,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.58, y: 0.58, z: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -107,6 +108,37 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SortByY
   everyFrame: 1
   orderOffset: 0
+--- !u!114 &4443092438156804706
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4016890016382381617}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1bd86139684445ef9b03af9232a246fa, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::BoatMotion
+  vessels:
+  - sprite: {fileID: 21300000, guid: f7cfae25a572407439b3446628eae735, type: 3}
+    flipX: 0
+    vip: 0
+    stern: {x: -0.84, y: -0.99}
+    bow: {x: 2.74, y: 0.7}
+  - sprite: {fileID: 21300000, guid: 3506918684e70834489f028009d4fa50, type: 3}
+    flipX: 1
+    vip: 1
+    stern: {x: 3.24, y: 0}
+    bow: {x: -1.28, y: -1.63}
+  - sprite: {fileID: 21300000, guid: 71fa4f787e592e342ba64000abe9481a, type: 3}
+    flipX: 0
+    vip: 1
+    stern: {x: -0.81, y: -1.13}
+    bow: {x: 5, y: 1.18}
+  foam: {fileID: 21300000, guid: 3f60e5a96bfa88941b73d23725d65e02, type: 3}
+  speed: 4
+  boardingDistance: 0.78
 --- !u!114 &224423485305674961
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -121,21 +153,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoatController
   guestPrefab: {fileID: 3208321524617317675, guid: a22034bad1374848b853e7e276488feb, type: 3}
   guestSprites:
-  - {fileID: 21300000, guid: 5feb47c6f654b1148aaeed3ecf84de6f, type: 3}
   - {fileID: 21300000, guid: 5853b569763a86042bd5a18b5981d4de, type: 3}
   - {fileID: 21300000, guid: 1de0d5fd7bf7bdc498375aab69a2257a, type: 3}
+  vipSprites:
+  - {fileID: 21300000, guid: d3c12fc984254b0bbed89dc1adc2ae78, type: 3}
+  - {fileID: 21300000, guid: 20df2226e1634d698eb5acccf6445f7c, type: 3}
+  - {fileID: 21300000, guid: 4fa7fa4c00ad43fc905d440042b19186, type: 3}
+  - {fileID: 21300000, guid: 257fd2c63aaa4cff982594bd6bfb16c9, type: 3}
   arrivingGuests: 2
   departingGuests: 2
   guestInterval: 0.8
   guestSpeed: 2
-  guestBoardOffset: {x: 0.6, y: 0.9}
-  boatSpeed: 4
   dockPause: 1
   cycleInterval: 10
-  approachDirection: {x: 0.87, y: -0.49}
-  offscreenMargin: 1
-  pierName: Pier_Left
+  startOnWaveRequest: 1
   pierStart: {fileID: 0}
   pierEnd: {fileID: 0}
-  dockPoint: {x: 0.108, y: 0.161}
-  dockOffset: {x: -1, y: -1.75}
