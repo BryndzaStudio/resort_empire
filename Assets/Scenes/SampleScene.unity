@@ -471,6 +471,7 @@ GameObject:
   - component: {fileID: 330585545}
   - component: {fileID: 330585544}
   - component: {fileID: 330585547}
+  - component: {fileID: 330585548}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -478,6 +479,19 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &330585548
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330585543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3ed2e42088a48ada842ce969a9f648a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::IslandCamera
+  maxZoom: 2.5
 --- !u!81 &330585544
 AudioListener:
   m_ObjectHideFlags: 0
@@ -521,7 +535,7 @@ Camera:
   far clip plane: 1000
   field of view: 60
   orthographic: 1
-  orthographic size: 13
+  orthographic size: 13.9
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -546,7 +560,7 @@ Transform:
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -10}
+  m_LocalPosition: {x: 0, y: -0.5, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -639,7 +653,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  - {fileID: 2100000, guid: f96212253d744cc3807646d17346bc8c, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1361,6 +1375,7 @@ GameObject:
   m_Component:
   - component: {fileID: 824316128}
   - component: {fileID: 824316127}
+  - component: {fileID: 824316129}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -1397,6 +1412,18 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &824316129
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 824316126}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a025491e0eca7a542b9b439da155a50a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::GameStateTester
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -3238,26 +3265,6 @@ PrefabInstance:
       propertyPath: pierStart
       value: 
       objectReference: {fileID: 7648771754690706254}
-    - target: {fileID: 224423485305674961, guid: 368157ed8a594c949854c4142108b94d, type: 3}
-      propertyPath: dockPoint.x
-      value: 0.1
-      objectReference: {fileID: 0}
-    - target: {fileID: 224423485305674961, guid: 368157ed8a594c949854c4142108b94d, type: 3}
-      propertyPath: dockOffset.x
-      value: -1.75
-      objectReference: {fileID: 0}
-    - target: {fileID: 224423485305674961, guid: 368157ed8a594c949854c4142108b94d, type: 3}
-      propertyPath: dockOffset.y
-      value: -1
-      objectReference: {fileID: 0}
-    - target: {fileID: 224423485305674961, guid: 368157ed8a594c949854c4142108b94d, type: 3}
-      propertyPath: guestBoardOffset.x
-      value: 1.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 224423485305674961, guid: 368157ed8a594c949854c4142108b94d, type: 3}
-      propertyPath: guestBoardOffset.y
-      value: 0.6
-      objectReference: {fileID: 0}
     - target: {fileID: 568162266763265398, guid: 368157ed8a594c949854c4142108b94d, type: 3}
       propertyPath: m_LocalPosition.x
       value: -26.77
@@ -3319,22 +3326,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: Island
       objectReference: {fileID: 0}
-    - target: {fileID: 2140588766537119586, guid: 9fa83d31cba8f6e49b18b7055ff02a74, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 5.8800006
-      objectReference: {fileID: 0}
-    - target: {fileID: 2140588766537119586, guid: 9fa83d31cba8f6e49b18b7055ff02a74, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 3.526
-      objectReference: {fileID: 0}
-    - target: {fileID: 3191651287296350350, guid: 9fa83d31cba8f6e49b18b7055ff02a74, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -3.8
-      objectReference: {fileID: 0}
-    - target: {fileID: 3191651287296350350, guid: 9fa83d31cba8f6e49b18b7055ff02a74, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -2.9
-      objectReference: {fileID: 0}
     - target: {fileID: 6005684884019071965, guid: 9fa83d31cba8f6e49b18b7055ff02a74, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -3373,10 +3364,6 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6005684884019071965, guid: 9fa83d31cba8f6e49b18b7055ff02a74, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8376475331743483964, guid: 9fa83d31cba8f6e49b18b7055ff02a74, type: 3}
-      propertyPath: slots.Array.data[1].useCustomBadgePosition
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []

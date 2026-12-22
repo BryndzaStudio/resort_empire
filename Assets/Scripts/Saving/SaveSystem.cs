@@ -9,6 +9,10 @@ public static class SaveSystem
 
     public static void Save(GameState state)
     {
+#if UNITY_EDITOR
+        if (GameStateTester.TestingUpgrades)
+            return;
+#endif
         string json = JsonUtility.ToJson(state, true);
         File.WriteAllText(SavePath, json);
         Debug.Log("Game saved to: " + SavePath);

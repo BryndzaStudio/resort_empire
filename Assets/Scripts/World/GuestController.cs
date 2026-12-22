@@ -11,13 +11,16 @@ public class GuestController : MonoBehaviour
     private int nextWaypoint;
     private float speed;
     private bool departing;
+    private bool preview;
+    private SpriteRenderer guestRenderer;
+    private SpriteRenderer shadow;
     private Action reachedDestination;
 
     // Po ostrove ide hosť rýchlejšie než po móle: cesta po chodníku je dlhšia než rovná čiara cez budovy
     // a čakanie hosťa (spokojnosť, BRYN-81) by sa ňou zbytočne predĺžilo.
     private const float IslandSpeedMultiplier = 1.7f;
 
-    // Na móle sa hosť kreslí vždy nad ním. Na ostrove sa radí podľa Y ako budovy, aby za nimi bol schovaný.
+    // Na móle vystúpi hosť spoza lode. Na ostrove sa radí podľa Y spolu s budovami.
     // Malý posun: hosť vedľa bočnej hrany budovy má byť ešte pred ňou.
     private const int IslandOrderOffset = 150;
     private const float PierClearance = 1.5f; // ako ďaleko od konca móla sa poradie prepne
@@ -28,6 +31,13 @@ public class GuestController : MonoBehaviour
 
     private void Awake()
     {
+        guestRenderer = GetComponent<SpriteRenderer>();
+        shadow = new GameObject("Foot shadow").AddComponent<SpriteRenderer>();
+        shadow.transform.SetParent(transform, false);
+        shadow.transform.localScale = new Vector3(4.6f, 1.55f, 1f);
+        shadow.sprite = BoostHighlight.GetGlowSprite();
+        shadow.color = new Color(0.13f, 0.075f, 0.035f, 0.38f);
+        shadow.sortingOrder = -1;
         sorting = GetComponent<SortByY>();
         if (sorting != null) pierOrderOffset = sorting.OrderOffset;
     }
@@ -41,11 +51,13 @@ public class GuestController : MonoBehaviour
         OnGuestDeparted = null;
     }
 
-    public void Setup(Sprite sprite, Vector3[] path, float walkSpeed, bool departing)
+    public void Setup(Sprite sprite, Vector3[] path, float walkSpeed, bool departing, bool preview = false)
     {
-        if (sprite != null) GetComponent<SpriteRenderer>().sprite = sprite;
+        if (sprite != null) guestRenderer.sprite = sprite;
+        this.preview = preview;
         waypoints = path;
         nextWaypoint = 0;
+        if (path != null && path.Length > 0) FaceWaypoint();
         speed = Mathf.Max(0.01f, walkSpeed);
         this.departing = departing;
         reachedDestination = null;
@@ -88,12 +100,26 @@ public class GuestController : MonoBehaviour
         reachedDestination = onReached;
     }
 
+    private void FaceWaypoint()
+    {
+        float dx = waypoints[nextWaypoint].x - transform.position.x;
+        if (Mathf.Abs(dx) > 0.02f) guestRenderer.flipX = dx < 0f;
+    }
+
     private void Update()
     {
         if (waypoints == null || nextWaypoint >= waypoints.Length) return;
+        FaceWaypoint();
         float currentSpeed = HasFinishedPierJourney ? speed * IslandSpeedMultiplier : speed;
         transform.position = Vector3.MoveTowards(transform.position, waypoints[nextWaypoint], currentSpeed * Time.deltaTime);
         UpdateSorting();
+        // V náhľade postavy pri vstupe na ostrov plynulo zmiznú.
+        if (preview && nextWaypoint == waypoints.Length - 1)
+        {
+            float opacity = Mathf.SmoothStep(0f, 1f, Vector3.Distance(transform.position, waypoints[nextWaypoint]) / 0.6f);
+            guestRenderer.color = new Color(1f, 1f, 1f, opacity);
+            shadow.color = new Color(0.13f, 0.075f, 0.035f, 0.38f * opacity);
+        }
         if (transform.position != waypoints[nextWaypoint]) return;
         nextWaypoint++;
         if (nextWaypoint < waypoints.Length) return;
@@ -109,6 +135,11 @@ public class GuestController : MonoBehaviour
 
         HasFinishedPierJourney = true;
         pierExit = transform.position;
+        if (preview)
+        {
+            Destroy(gameObject);
+            return;
+        }
         bool assigned = !departing && GuestManager.Instance != null &&
                         GuestManager.Instance.ArriveGuest(this);
         Raise(departing ? OnGuestDeparted : OnGuestArrived, this);
@@ -117,7 +148,7 @@ public class GuestController : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (GuestManager.Instance != null) GuestManager.Instance.UnregisterGuest(this);
+        if (!preview && GuestManager.Instance != null) GuestManager.Instance.UnregisterGuest(this);
     }
 
     private static void Raise(Action<GuestController> handlers, GuestController guest)

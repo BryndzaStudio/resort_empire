@@ -128,6 +128,8 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
     // Zachytáva ho Physics2DRaycaster na kamere (pridá ho BuildingUpgradePanel) a EventSystem z UIRoot.
     public void OnPointerClick(PointerEventData eventData)
     {
+        if (IslandCamera.SuppressClick || eventData.button != PointerEventData.InputButton.Left) return;
+
         if (BuildingUpgradePanel.Instance == null)
         {
             Debug.LogWarning("BuildingView: V scéne chýba objekt UpgradePanel s komponentom BuildingUpgradePanel.");

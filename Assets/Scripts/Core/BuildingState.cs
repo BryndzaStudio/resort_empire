@@ -50,6 +50,10 @@ public class BuildingState
     // Kapacita pre daný level. Level mimo rozsahu (napr. 0 alebo 4) dostane najbližšiu hodnotu.
     public static int CapacityForLevel(int level)
     {
+#if UNITY_EDITOR
+        if (GameStateTester.TestingUpgrades && level > 3)
+            return level == 4 ? 9 : 11;
+#endif
         int index = Math.Clamp(level - 1, 0, CapacityByLevel.Length - 1);
         return CapacityByLevel[index];
     }
@@ -57,6 +61,10 @@ public class BuildingState
     // Cena vylepšenia z daného levelu na ďalší. Vráti -1, ak je budova už na maximálnom leveli.
     public static int UpgradeCost(int level)
     {
+#if UNITY_EDITOR
+        if (GameStateTester.TestingUpgrades && level >= 3)
+            return level == 3 ? 1000 : level == 4 ? 2000 : -1;
+#endif
         int index = Math.Max(level, 1) - 1;
         return index < UpgradeCosts.Length ? UpgradeCosts[index] : -1;
     }

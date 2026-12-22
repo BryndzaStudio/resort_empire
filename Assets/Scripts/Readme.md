@@ -21,6 +21,9 @@ These controls work while the game is running in Unity Play mode, provided the `
 | N   | Add one completed wave (temporary, BRYN-26)       |
 | W   | Transfer one worker to the empty unlocked building |
 | R   | Trigger a Sudden rush now in the running wave (BRYN-56/57) |
+| 1 / 2 / 3 | Preview the small boat, passenger boat or yacht at the pier between waves |
+| T | Play or restart the selected boat's arrival, disembarkation and departure |
+| 0 | End the boat preview and restore Start Wave |
 | P   | Print the current game state in the Unity Console |
 
 Click inside the Game view before using the controls.
@@ -67,15 +70,12 @@ Click inside the Game view before using the controls.
 - `StartWaveButton.SetInteractable(bool)` is for the wave logic to unlock the button again after the wave. Until BRYN-49 does that, the button stays locked after one click.
 - In `SampleScene`, `UIRoot` contains `TopBarHud` and `StartWaveButton`; the EventSystem comes from the `UIRoot` prefab.
 
-## Wave start: boat (BRYN-49, BRYN-94)
+## Plavba a náhľad lodí (BRYN-20, BRYN-49, BRYN-94)
 
-- `BoatController` (BRYN-20) now waits off-screen for `WaveEvents.StartWaveRequested` and runs one cycle (arrive, guests get off, guests board, leave). It subscribes in `OnEnable` and unsubscribes in `OnDisable` (the event is static). After the cycle the boat stays off-screen.
-- `startOnWaveRequest` (default `true`): when `false`, the boat behaves as before (starts by itself and repeats).
-- Dock and off-screen points are computed once in `Start()`, not after the click, so they are not recomputed if the camera size changes at runtime. The click handler only starts a coroutine; the first boat movement happens in the same frame (no Instantiate, Resources.Load or SaveGame, no wait).
-- `FrameRateSetup.cs` sets `Application.targetFrameRate = 60` before the first scene loads.
-- The Start Wave button stays locked after the click. Unlocking at the end of the wave is a later task (no `WaveFinished` event yet).
-- Measured in the Editor (`onClick.Invoke()` from a script, timestamp at the click vs. the first change of the boat position): about 3 ms. It does not include touch input latency; verify on a real device.
-- No PlayMode test: it would need an `.asmdef`, and a test assembly cannot reference `Assembly-CSharp` where this code lives.
+- V scéne `SampleScene` spusti Play Mode a klikni do okna Game. Medzi vlnami stlač **1**, **2** alebo **3**. Loď sa hneď ukáže pri móle. **T** prehrá celú skúšobnú plavbu, aj keď si ešte nevybral loď. **0** ukončí náhľad a vráti tlačidlo Start Wave.
+- Malá loď privezie dvoch bežných hostí. V náhľade strednej lode a jachty vystúpia všetci štyria VIP hostia. Náhľad nemení stav hry, rady ani štatistiky. V bežnej vlne jazdí malá loď a počet hostí riadi `WaveManager`.
+- `BoatController` čaká na `WaveEvents.StartWaveRequested`. Po vystúpení hostí ostáva pri móle až do ukončenia obsluhy a pred odchodom vezme späť nespokojných hostí.
+- `BoatMotion` na prefabe `Boat` používa pivot obrázka ako výstup na palube. Vzdialenosť od `PierStart` sa nastavuje cez `Boarding Distance` v smere od `PierEnd`. Body `Stern` a `Bow` určujú polohu peny a tieňa voči pivotu po zrkadlení. Plavba aj kolísanie používajú herný čas.
 
 ## Wave: even guest arrival (BRYN-50, BRYN-92)
 

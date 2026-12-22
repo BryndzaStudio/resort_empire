@@ -9,7 +9,7 @@ public class SortByY : MonoBehaviour
     // BRYN-20: Pohyblivé objekty (loď, hostia) prepočítavajú poradie stále, nielen pri štarte.
     [SerializeField] private bool everyFrame;
 
-    // Posun poradia. Hosť na móle musí byť nad mólom aj lodou, preto dostane veľké kladné číslo.
+    // Posun poradia. Na móle sa hostia kreslia za loďou, na ostrove podľa polohy pri budove.
     [SerializeField] private int orderOffset;
 
     private SpriteRenderer spriteRenderer;

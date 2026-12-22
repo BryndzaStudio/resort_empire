@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Chodníky na ostrove: hostia chodia po nich, nie rovno cez budovy.
-// Body ležia v strede chodníka na obrázku island_base (súradnice ostrova, ten stojí na (0, 0) so scale 1).
+// Body ležia v strede chodníka na obrázku lagoon (súradnice ostrova, ten stojí na (0, 0) so scale 1).
 // Cesta = najbližší bod chodníka -> po chodníku najkratšou trasou -> odbočka k cieľu.
 public static class IslandPath
 {
@@ -12,36 +12,74 @@ public static class IslandPath
     // Úseky chodníka. Rovnaký bod v dvoch úsekoch = križovatka.
     private static readonly Vector2[][] Lines =
     {
-        // Hlavný chodník: od móla okolo recepcie, popred reštauráciu a bazén po križovatku.
+        // Lagoon coordinates in source pixels, including the bridge to the bungalows.
         new[]
         {
-            new Vector2(-10.13f, -5.85f), new Vector2(-8.95f, -4.75f), new Vector2(-8f, -3.8f),
-            new Vector2(-7.77f, -2.98f), new Vector2(-8.21f, -2.32f), new Vector2(-9.24f, -1.58f),
-            new Vector2(-10.42f, -0.85f), new Vector2(-11.08f, 0.11f), new Vector2(-10.94f, 0.92f),
-            new Vector2(-10.2f, 1.73f), new Vector2(-8.95f, 2.32f), new Vector2(-6.9f, 2.4f),
-            new Vector2(-5.27f, 2.86f), new Vector2(-3.06f, 3.16f), new Vector2(-0.85f, 3.4f),
-            new Vector2(1.65f, 2.91f), new Vector2(3.86f, 2.51f), new Vector2(6.07f, 2.13f),
-            new Vector2(7.1f, 2.17f)
+            MapPoint(1584, 1224),
+            MapPoint(1538, 1185),
+            MapPoint(1548, 1146),
+            MapPoint(1629, 1088),
+            MapPoint(1678, 1028),
+            MapPoint(1675, 978),
+            MapPoint(1646, 931),
+            MapPoint(1570, 869),
+            MapPoint(1621, 840),
+            MapPoint(1728, 782),
+            MapPoint(1768, 720),
+            MapPoint(1761, 666),
+            MapPoint(1715, 623),
+            MapPoint(1624, 567),
+            MapPoint(1590, 558),
+            MapPoint(1467, 518),
+            MapPoint(1376, 506),
+            MapPoint(1230, 529),
+            MapPoint(1170, 548),
+            MapPoint(1115, 607),
+            MapPoint(1065, 633),
+            MapPoint(1048, 706),
+            MapPoint(1064, 756),
+            MapPoint(1128, 813),
+            MapPoint(1232, 858),
+            MapPoint(1320, 871),
+            MapPoint(1455, 881),
+            MapPoint(1570, 869)
         },
-        // Východná vetva.
         new[]
         {
-            new Vector2(7.1f, 2.17f), new Vector2(8.13f, 2.91f), new Vector2(9.6f, 3.42f),
-            new Vector2(11.22f, 3.64f), new Vector2(13f, 3.67f)
+            MapPoint(1624, 567),
+            MapPoint(1654, 537),
+            MapPoint(1697, 509),
+            MapPoint(1750, 494)
         },
-        // Južná vetva a odbočka popred bungalovy.
         new[]
         {
-            new Vector2(7.1f, 2.17f), new Vector2(7.98f, 1.36f), new Vector2(8.71f, 0.33f),
-            new Vector2(9.08f, -0.85f), new Vector2(9.23f, -2.32f), new Vector2(9.75f, -2.98f),
-            new Vector2(10.48f, -3.5f), new Vector2(15f, -6.6f), new Vector2(19.3f, -6.7f)
+            MapPoint(1548, 1146),
+            MapPoint(1477, 1113),
+            MapPoint(1420, 1140)
         },
-        // Odbočka z južnej vetvy ku schodom beach baru.
         new[]
         {
-            new Vector2(9.08f, -0.85f), new Vector2(7.4f, -1f), new Vector2(5.3f, -1.3f)
+            MapPoint(1675, 978),
+            MapPoint(1784, 984),
+            MapPoint(1900, 970)
+        },
+        new[]
+        {
+            MapPoint(1065, 633),
+            MapPoint(1003, 620),
+            MapPoint(910, 679)
+        },
+        new[]
+        {
+            MapPoint(1320, 871),
+            MapPoint(1330, 820)
         }
     };
+
+    private static Vector2 MapPoint(float x, float y)
+    {
+        return new Vector2((x - 1344f) / 60f, (756f - y) / 60f);
+    }
 
     private static readonly List<Vector2> nodes = new List<Vector2>();
     private static readonly List<Vector2Int> edges = new List<Vector2Int>();
