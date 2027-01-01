@@ -39,6 +39,9 @@ public class BuildingState
     // (ani po zmene levelu alebo po načítaní starého savu). Ostatné skripty ju čítajú ako doteraz.
     public int capacity => CapacityForLevel(level);
 
+    // BRYN-139: worker slots are independent of guest seats (MVP §5.3.6).
+    public int workerSlots => level >= 5 ? 3 : level == 4 ? 2 : 1;
+
     public BuildingState(BuildingType type)
     {
         this.type = type;

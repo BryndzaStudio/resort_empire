@@ -126,8 +126,11 @@ public class BuildingUpgradePanel : MonoBehaviour
         int cost = BuildingState.UpgradeCost(building.level);
         bool canUpgrade = CanUpgrade(out string reason);
 
-        // BRYN-112: personál budovy (obsluhovaná / bez obsluhy) ako tretí riadok.
-        string staff = GameManager.Instance.CurrentState.IsStaffed(building) ? "Personál: obsluhovaná" : "Personál: bez obsluhy";
+        // BRYN-139: use the same live duration as the guests, including any active boost.
+        int workers = GameManager.Instance.CurrentState.WorkersAt(building);
+        string staff = $"Personál: {workers}/{building.workerSlots}";
+        if (selectedView != null)
+            staff += $"\nObsluha hosťa: {selectedView.ServiceSeconds:0.0} s";
         staffButton.interactable = building.isActive && GameManager.Instance.CanTransferStaff;
         staffButtonText.text = GameManager.Instance.CanTransferStaff ? "Presunúť personál" : "Personál (pauza)";
 
@@ -370,9 +373,9 @@ public class BuildingUpgradePanel : MonoBehaviour
         titleText = NewText("Title", panel.transform, 40f, TextColor, new Vector2(0.25f, 0.87f), new Vector2(0.75f, 0.97f));
 
         infoText = NewText(
-            "Info", panel.transform, 34f, TextColor,
-            new Vector2(0.12f, 0.65f),
-            new Vector2(0.88f, 0.82f)
+            "Info", panel.transform, 32f, TextColor,
+            new Vector2(0.08f, 0.635f),
+            new Vector2(0.92f, 0.83f)
         );
 
         reasonText = NewText(

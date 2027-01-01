@@ -9,6 +9,20 @@ public class GameStateTester : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetUpgradeTest() => TestingUpgrades = false;
 
+    private static void EnableUpgradeTest(bool maxLevel)
+    {
+        var state = GameManager.Instance.CurrentState;
+        TestingUpgrades = true;
+        state.coins = Mathf.Max(state.coins, 20000);
+        foreach (var building in state.buildings)
+        {
+            building.isActive = true;
+            if (maxLevel) building.level = 5;
+        }
+        state.EnsureStaffing();
+        Debug.Log("Test vylepšení do LV5. Ukladanie je vypnuté do konca Play Mode.");
+    }
+
     private void Update()
     {
         int boat = Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1) ? 0
@@ -21,18 +35,10 @@ public class GameStateTester : MonoBehaviour
             if (controller != null) controller.PreviewBoat(boat, sail);
         }
 
-        if (Input.GetKeyDown(KeyCode.F8))
-        {
-            var state = GameManager.Instance.CurrentState;
-            TestingUpgrades = true;
-            state.coins = Mathf.Max(state.coins, 20000);
-            foreach (var building in state.buildings)
-            {
-                building.isActive = true;
-            }
-            state.EnsureStaffing();
-            Debug.Log("Test vylepšení do LV5. Ukladanie je vypnuté do konca Play Mode.");
-        }
+        // F9 uses the same save guard as F8 and jumps straight to three worker slots.
+        bool maxLevel = Input.GetKeyDown(KeyCode.F9);
+        if (Input.GetKeyDown(KeyCode.F8) || maxLevel)
+            EnableUpgradeTest(maxLevel);
 
         if (Input.GetKeyDown(KeyCode.C))
         {
@@ -67,6 +73,8 @@ public class GameStateTester : MonoBehaviour
             {
                 building.level = TestingUpgrades ? current % 5 + 1 : building.level % 3 + 1;
             }
+            // Cycling back to a lower level can remove occupied worker slots.
+            GameManager.Instance.CurrentState.EnsureStaffing();
             Debug.Log("Changed level of all buildings.");
         }
 
@@ -89,7 +97,7 @@ public class GameStateTester : MonoBehaviour
         {
             var state = GameManager.Instance.CurrentState;
             var source = state.buildings.Find(b => state.IsStaffed(b));
-            var target = state.buildings.Find(b => b.isActive && !state.IsStaffed(b));
+            var target = state.buildings.Find(b => state.CanTransferWorker(source, b, false));
             GameManager.Instance.TryTransferStaff(source, target);
         }
 
@@ -142,6 +150,7 @@ public class GameStateTester : MonoBehaviour
                 Debug.Log(
                     $"Building: {building.type}, " +
                     $"Level: {building.level}, " +
+                    $"Workers: {state.WorkersAt(building)}/{building.workerSlots}, " +
                     $"Active: {building.isActive}"
                 );
             }

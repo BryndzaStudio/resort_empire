@@ -12,8 +12,10 @@ public class GameConfig : ScriptableObject
     [Min(0)] public int startingEnergy = 100;
 
     [Header("Staff service speed")]
-    [Tooltip("Service speed without a worker, relative to a staffed building.")]
-    [Range(0.01f, 1f)] public float unstaffedUtilization = 0.33f;
+    [Tooltip("Service speed without a worker, relative to one worker.")]
+    [Range(0.01f, 0.99f)] public float unstaffedUtilization = 0.33f;
+    [Tooltip("Share of the previous worker's speed gain added by each extra worker.")]
+    [Range(0.01f, 0.99f)] public float additionalWorkerGainRatio = 0.5f;
 
     // BRYN-81: spokojnosť hosťa podľa čakania od príchodu na ostrov po začiatok obsluhy.
     [Header("Spokojnosť hostí (BRYN-81)")]

@@ -60,7 +60,7 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
     private static readonly Vector2 WorkerBadgeOffset = new Vector2(-1.95f, 0f); // posun od odznaku s kapacitou
     private static readonly Color NoWorkerColor = new Color(0.2f, 0.2f, 0.2f, 0.7f);
     private SpriteRenderer workerBadge;
-    private int shownStaffed = -1;
+    private int shownWorkers = -1;
 
     // BRYN-37: "+1 personál" / "-1 personál" nad odznakom pri zmene obsluhy.
     private const float StaffChangeOffsetY = 1.3f;
@@ -90,9 +90,21 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
         get
         {
             GameManager manager = GameManager.Instance;
-            bool staffed = manager != null && manager.CurrentState != null && manager.CurrentState.IsStaffed(state);
-            float emptyRate = manager != null && manager.Config != null ? manager.Config.unstaffedUtilization : 0.33f;
-            float utilization = staffed ? 1f : Mathf.Clamp(emptyRate, 0.01f, 1f);
+            int workers = manager != null && manager.CurrentState != null ? manager.CurrentState.WorkersAt(state) : 0;
+            GameConfig config = manager != null ? manager.Config : null;
+            float emptyRate = Mathf.Clamp(config != null ? config.unstaffedUtilization : 0.33f, 0.01f, 0.99f);
+            float utilization = workers == 0 ? emptyRate : 1f;
+            // BRYN-142: each extra worker adds a smaller share of the previous speed gain.
+            if (workers > 1)
+            {
+                float ratio = Mathf.Clamp(config != null ? config.additionalWorkerGainRatio : 0.5f, 0.01f, 0.99f);
+                float gain = 1f - emptyRate;
+                for (int i = 1; i < workers; i++)
+                {
+                    gain *= ratio;
+                    utilization += gain;
+                }
+            }
             return baseServiceSeconds * (isBoostActive ? 0.5f : 1f) / utilization;
         }
     }
@@ -301,23 +313,22 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
             return;
         }
 
-        bool staffed = state.isActive && manager.CurrentState.IsStaffed(state);
-        int value = staffed ? 1 : 0;
-        if (value == shownStaffed)
+        int workers = manager.CurrentState.WorkersAt(state);
+        if (workers == shownWorkers)
         {
             return;
         }
 
-        int previous = shownStaffed;
-        shownStaffed = value;
-        workerBadge.color = staffed ? Color.white : NoWorkerColor;
+        int previous = shownWorkers;
+        shownWorkers = workers;
+        workerBadge.color = workers > 0 ? Color.white : NoWorkerColor;
 
         // BRYN-37/91: pri zmene (nie pri prvom zobrazení) ukážeme, či personál pribudol alebo ubudol.
         // BRYN-40: ak sa budova práve odomkla a dostala pracovníka, je to nový člen personálu.
         if (previous != -1 && staffChange != null)
         {
-            string label = staffed && activatedNow ? NewStaffLabel : null;
-            staffChange.Show(staffed, workerBadge.transform.position + Vector3.up * StaffChangeOffsetY, label);
+            string label = workers > 0 && activatedNow ? NewStaffLabel : null;
+            staffChange.Show(workers > previous, workerBadge.transform.position + Vector3.up * StaffChangeOffsetY, label);
         }
     }
 
