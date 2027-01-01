@@ -1,7 +1,7 @@
 
 using UnityEngine;
 
-// BRYN-69/122: Calculates rewards without changing the saved game state.
+// BRYN-69/122/129: Calculates rewards without changing the saved game state.
 public static class WaveRewardCalculator
 {
     private const int CoinsPerGuest = 10;
@@ -29,6 +29,20 @@ public static class WaveRewardCalculator
             _ => 0
         };
         return Mathf.Max(0, gain);
+    }
+
+    public static int CalculateReputationXp(int stars, GameConfig config)
+    {
+        int xp = Mathf.Clamp(stars, 0, 5) switch
+        {
+            1 => config?.reputationXpFor1Star ?? 10,
+            2 => config?.reputationXpFor2Stars ?? 25,
+            3 => config?.reputationXpFor3Stars ?? 50,
+            4 => config?.reputationXpFor4Stars ?? 75,
+            5 => config?.reputationXpFor5Stars ?? 100,
+            _ => 0
+        };
+        return Mathf.Max(0, xp);
     }
 
     public static int CalculateCoins(int servedGuests, int rating)

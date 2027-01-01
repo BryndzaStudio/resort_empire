@@ -11,6 +11,8 @@ public class GameState
     public int materials;
     public int energy;
     public int resortValue;
+    // BRYN-129: cumulative XP. Older saves start at zero.
+    public int reputationXp;
     public List<BuildingState> buildings;
     public int workerCount;
     // BRYN-140/141: only paid hires raise the price. Legacy saves start at zero.

@@ -25,6 +25,13 @@ public class GameConfig : ScriptableObject
     [Min(0)] public int resortValueFor4Stars = 350;
     [Min(0)] public int resortValueFor5Stars = 500;
 
+    [Header("Reputácia za vlnu v XP (BRYN-129)")]
+    [Min(0)] public int reputationXpFor1Star = 10;
+    [Min(0)] public int reputationXpFor2Stars = 25;
+    [Min(0)] public int reputationXpFor3Stars = 50;
+    [Min(0)] public int reputationXpFor4Stars = 75;
+    [Min(0)] public int reputationXpFor5Stars = 100;
+
     [Header("VIP requests")]
     [Min(0.1f)] public float vipRequestSeconds = 10f;
 
