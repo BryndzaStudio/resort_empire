@@ -12,6 +12,8 @@ public class GameState
     public int resortValue;
     public List<BuildingState> buildings;
     public int workerCount;
+    // BRYN-140/141: only paid hires raise the price. Legacy saves start at zero.
+    public int hiredWorkerCount;
     // One entry per worker. Repeated building IDs represent workers sharing a building.
     public List<BuildingType> workerAssignments;
 
@@ -53,12 +55,27 @@ public class GameState
 
     public bool IsStaffed(BuildingState building) => WorkersAt(building) > 0;
 
+    public int TotalWorkerSlots
+    {
+        get
+        {
+            int slots = 0;
+            foreach (BuildingState building in buildings)
+                if (building != null && building.isActive) slots += building.workerSlots;
+            return slots;
+        }
+    }
+
     // BRYN-35: repair legacy saves once, preserving valid assignments and all resources.
     public void EnsureStaffing()
     {
         if (workerAssignments == null) workerAssignments = new List<BuildingType>();
         int activeCount = buildings.FindAll(b => b != null && b.isActive).Count;
-        workerCount = Math.Max(0, activeCount - 1);
+        int baseWorkers = Math.Max(0, activeCount - 1);
+        // Keep paid workers on unlock even when the rounded hiring limit hasn't risen.
+        // The editor can also lower levels, so always leave at least one slot free.
+        hiredWorkerCount = Math.Clamp(hiredWorkerCount, 0, TotalWorkerSlots - activeCount);
+        workerCount = baseWorkers + hiredWorkerCount;
         // Keep assignments in save order, including valid second and third workers.
         var freeSlots = new Dictionary<BuildingType, int>();
         foreach (BuildingState building in buildings)
@@ -80,7 +97,14 @@ public class GameState
             if (building != null && building.isActive && !workerAssignments.Contains(building.type))
             {
                 workerAssignments.Add(building.type);
+                freeSlots[building.type]--;
             }
+        }
+        // Paid hires may need a second or third slot after repairing assignments.
+        foreach (var slot in freeSlots)
+        {
+            for (int i = 0; i < slot.Value && workerAssignments.Count < workerCount; i++)
+                workerAssignments.Add(slot.Key);
         }
     }
 
