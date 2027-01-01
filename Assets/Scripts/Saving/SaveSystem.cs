@@ -46,7 +46,7 @@ public static class SaveSystem
         state.EnsureAllBuildings();
         state.EnsureStaffing();
         state.vip ??= new VipInvitation();
-        state.vip.EnsureRequests();
+        state.vip.EnsureRequests(state);
 
         // BRYN-28: kapacita sa počíta z levelu, tu už len ošetríme obsadené miesta.
         if (state.buildings != null)

@@ -67,19 +67,18 @@ public class IslandView : MonoBehaviour
     // Budovy, ktoré sme vytvorili, aby sme ich vedeli neskôr zmazať.
     private readonly List<BuildingView> spawnedBuildings = new List<BuildingView>();
 
-    // BRYN-147: stand beside the entrance, clear of the service queue. Even a
-    // locked building has an island location and does not block a VIP request.
-    public Vector3 VipStop(VipDestination destination)
+    // BRYN-147: use the same doorway as regular guests, without reserving a seat.
+    public (Vector3 position, bool canEnter) VipEntrance(VipDestination destination)
     {
         if (destination == VipDestination.Spa && spaPreview != null)
-            return spaPreview.transform.position + Vector3.down * 2.2f;
+            return (spaPreview.transform.position + Vector3.down * 2.2f, true);
 
         foreach (BuildingView view in spawnedBuildings)
             if (view.Type == (BuildingType)destination)
-                return view.GuestEntrancePosition + Vector3.down * 0.8f;
+                return (view.GuestEntrancePosition, view.State.isActive);
 
         Debug.LogWarning($"Missing VIP stop for {destination}. Using the central path.");
-        return transform.position + new Vector3(1.85f, -1.9f);
+        return (transform.position + new Vector3(1.85f, -1.9f), false);
     }
 
     // Start beží až po Awake v GameManageri, takže stav hry je už načítaný.

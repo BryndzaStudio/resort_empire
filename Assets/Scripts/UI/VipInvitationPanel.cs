@@ -8,17 +8,18 @@ public sealed class VipInvitationPanel
 {
     private static readonly Color Ink = new Color32(92, 48, 15, 255);
     private static readonly Color Teal = new Color32(12, 93, 88, 255);
+    private static readonly Color MissingStaff = new Color32(157, 50, 19, 255);
     private readonly BoatController boat;
     private readonly Button launcher;
     private readonly TMP_Text launcherText;
     private readonly GameObject overlay;
     private readonly TMP_Text title;
-    private readonly RectTransform panelRect;
     private readonly TMP_Text guestName;
     private readonly Image portrait;
     private readonly TMP_Text summary;
     private readonly TMP_Text columnTitle;
     private readonly TMP_Text[] rows = new TMP_Text[4];
+    private readonly TMP_Text[] caps = new TMP_Text[4];
     private readonly TMP_Text[] costs = new TMP_Text[4];
     private readonly Button[] supply = new Button[4];
     private readonly Button accept;
@@ -31,6 +32,7 @@ public sealed class VipInvitationPanel
     private (int materials, int completed, bool arrived, bool arriving) lastSummary;
     private bool arriving;
     private int lastSeconds;
+    private int lastRosterCount;
 
     public VipInvitationPanel(Transform hud, BoatController boat)
     {
@@ -59,7 +61,7 @@ public sealed class VipInvitationPanel
         Vector2 center = new Vector2(0.5f, 0.5f);
         Image panel = NewImage("Invitation", overlay.transform, style != null ? style.PanelSprite : null,
             new Color(1f, 0.92f, 0.76f), center, center);
-        panelRect = panel.rectTransform;
+        panel.rectTransform.sizeDelta = new Vector2(1120, 810);
         Transform body = panel.transform;
         title = NewText("Title", body, 40, Ink, new Vector2(0.18f, 0.87f), new Vector2(0.82f, 0.97f));
         portrait = NewImage("Portrait", body, null, Color.white,
@@ -70,21 +72,25 @@ public sealed class VipInvitationPanel
         guestName.alignment = TextAlignmentOptions.Left;
         summary = NewText("VisitSummary", body, 25, Ink, new Vector2(0.27f, 0.665f), new Vector2(0.92f, 0.735f));
         summary.alignment = TextAlignmentOptions.Left;
-        NewText("Requirements", body, 23, Ink, new Vector2(0.11f, 0.62f), new Vector2(0.71f, 0.68f))
+        NewText("Requirements", body, 23, Ink, new Vector2(0.09f, 0.62f), new Vector2(0.48f, 0.68f))
             .text = "Požiadavky • budovy a personál";
-        columnTitle = NewText("Materials", body, 23, Ink, new Vector2(0.71f, 0.62f), new Vector2(0.91f, 0.68f));
+        NewText("Maximum", body, 23, Ink, new Vector2(0.48f, 0.62f), new Vector2(0.63f, 0.68f))
+            .text = "Max. hviezd";
+        columnTitle = NewText("Materials", body, 23, Ink, new Vector2(0.63f, 0.62f), new Vector2(0.91f, 0.68f));
         for (int i = 0; i < rows.Length; i++)
         {
             float top = 0.62f - 0.107f * i;
             Image row = NewImage("Request" + i, body, null, new Color(0.53f, 0.30f, 0.05f, 0.08f),
                 new Vector2(0.09f, top - 0.10f), new Vector2(0.91f, top));
-            rows[i] = NewText("Details", row.transform, 27, Ink, new Vector2(0.035f, 0.04f), new Vector2(0.77f, 0.96f));
+            rows[i] = NewText("Details", row.transform, 27, Ink, new Vector2(0.025f, 0.04f), new Vector2(0.48f, 0.96f));
             rows[i].alignment = TextAlignmentOptions.Left;
-            costs[i] = NewText("Amount", row.transform, 30, Teal, new Vector2(0.77f, 0), Vector2.one);
+            caps[i] = NewText("StaffStarCap", row.transform, 30, Teal, new Vector2(0.48f, 0), new Vector2(0.66f, 1));
+            caps[i].fontStyle = FontStyles.Bold;
+            costs[i] = NewText("Amount", row.transform, 30, Teal, new Vector2(0.66f, 0), Vector2.one);
             int index = i;
-            supply[i] = ActionButton(row.transform, "Supply" + i, "", primary, Color.white, 0.78f, 0.99f);
+            supply[i] = ActionButton(row.transform, "Supply" + i, "", primary, Color.white, 0.82f, 0.99f);
             var rect = (RectTransform)supply[i].transform;
-            rect.anchorMin = new Vector2(0.78f, 0.09f);
+            rect.anchorMin = new Vector2(0.82f, 0.09f);
             rect.anchorMax = new Vector2(0.99f, 0.91f);
             supply[i].onClick.AddListener(() => Supply(index));
         }
@@ -123,7 +129,11 @@ public sealed class VipInvitationPanel
         if (!visible && overlay.activeSelf) overlay.SetActive(false);
         if (invitation == current && guest == current.guest && decision == current.decision)
         {
-            if (overlay.activeSelf && decision == VipDecision.Accepted) RefreshBoard();
+            if (overlay.activeSelf)
+            {
+                if (lastRosterCount != GameManager.Instance.CurrentState.hiredRoles.Count) RefreshStaff();
+                if (decision == VipDecision.Accepted) RefreshBoard();
+            }
             return;
         }
 
@@ -137,24 +147,18 @@ public sealed class VipInvitationPanel
     {
         VipOffer offer = VipOffer.For(guest);
         bool pending = invitation.CanRespond;
-        panelRect.sizeDelta = new Vector2(pending ? 880 : 1060, 810);
         title.text = pending ? "VIP pozvánka" : "VIP požiadavky";
         columnTitle.text = pending ? "Materiály" : "Stav";
-        if (pending) summary.text = "Po prijatí príde s ďalšou vlnou.";
+        if (pending) summary.text = "Príde s ďalšou vlnou. Rozhoduje personál pri štarte požiadavky.";
+        summary.textWrappingMode = TextWrappingModes.NoWrap;
         guestName.rectTransform.anchorMin = new Vector2(0.27f, 0.73f);
         guestName.text = offer.title;
         portrait.sprite = boat != null ? boat.VipPortrait(offer.portraitIndex) : null;
         portrait.enabled = portrait.sprite != null;
+        RefreshStaff();
         for (int i = 0; i < rows.Length; i++)
         {
             VipOffer.Request request = offer.requests[i];
-            string needs = request.LocationName;
-            if (request.role != StaffRole.None)
-                needs += " • " + StaffHiringPanel.Name(request.role);
-            string bonus = i == rows.Length - 1 ? "<color=#0C5D58>Bonus • </color>" : "";
-            rows[i].text = $"<b>{bonus}{request.title}</b>\n<size=85%>{needs}</size>";
-            rows[i].rectTransform.anchorMax = new Vector2(pending ? 0.77f : 0.55f, 0.96f);
-            costs[i].rectTransform.anchorMin = new Vector2(pending ? 0.77f : 0.55f, 0);
             costs[i].rectTransform.anchorMax = Vector2.one;
             costs[i].color = Teal;
             supply[i].gameObject.SetActive(false);
@@ -176,6 +180,32 @@ public sealed class VipInvitationPanel
         overlay.SetActive(true);
     }
 
+    private void RefreshStaff()
+    {
+        GameState state = GameManager.Instance.CurrentState;
+        lastRosterCount = state.hiredRoles.Count;
+        VipOffer offer = VipOffer.For(guest);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            VipOffer.Request request = offer.requests[i];
+            int cap = invitation.StaffStarCap(i, state);
+            bool missing = cap < VipInvitation.FullStars;
+            Color color = missing ? MissingStaff : Teal;
+            caps[i].color = color;
+            caps[i].text = $"{cap} / {VipInvitation.FullStars}";
+
+            string needs = request.LocationName;
+            if (request.role != StaffRole.None)
+            {
+                string role = StaffHiringPanel.Name(request.role);
+                string status = !missing ? "najatý" : state.HasRole(request.role) ? "chýbal pri štarte" : "chýba";
+                needs += $" • <color=#{ColorUtility.ToHtmlStringRGB(color)}>{role} – {status}</color>";
+            }
+            string bonus = i == rows.Length - 1 ? "<color=#0C5D58>Bonus • </color>" : "";
+            rows[i].text = $"<b>{bonus}{request.title}</b>\n<size=85%>{needs}</size>";
+        }
+    }
+
     // BRYN-147: use the same four rows after acceptance. Only missing requests
     // have an action. Ready requests start automatically when the VIP is free.
     private void RefreshBoard()
@@ -191,7 +221,7 @@ public sealed class VipInvitationPanel
             if (supply[i].gameObject.activeSelf != missing)
             {
                 supply[i].gameObject.SetActive(missing);
-                status.rectTransform.anchorMax = new Vector2(missing ? 0.78f : 1f, 1f);
+                status.rectTransform.anchorMax = new Vector2(missing ? 0.82f : 1f, 1f);
             }
             switch (progress.status)
             {
@@ -256,7 +286,7 @@ public sealed class VipInvitationPanel
         GameManager manager = GameManager.Instance;
         if (manager == null || manager.IsPaused || !overlay.activeInHierarchy ||
             manager.CurrentState?.vip != invitation ||
-            !invitation.Respond(guest, choice, manager.CurrentState.reputationXp, manager.Config)) return;
+            !invitation.Respond(guest, choice, manager.CurrentState, manager.Config)) return;
         overlay.SetActive(false);
         manager.SaveGame();
         Refresh(invitation, WaveManager.Instance);

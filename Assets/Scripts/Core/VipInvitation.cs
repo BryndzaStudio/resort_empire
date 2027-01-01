@@ -11,11 +11,16 @@ public class VipRequestProgress
     public VipRequestStatus status;
     public bool atDestination;
     public float secondsLeft;
+    // BRYN-150: zero until the request starts. Later hires only help future requests.
+    public int staffStarCap;
 }
 
 [Serializable]
 public class VipInvitation
 {
+    public const int FullStars = 5;
+    private const int MissingStaffStars = 3;
+
     public VipGuest guest;
     public VipDecision decision;
     // BRYN-147: a saved visitor already on land skips the boat on reload.
@@ -37,19 +42,29 @@ public class VipInvitation
         };
     }
 
-    public bool Respond(VipGuest expectedGuest, VipDecision choice, int xp, GameConfig config)
+    public bool Respond(VipGuest expectedGuest, VipDecision choice, GameState state, GameConfig config)
     {
-        if (guest != expectedGuest || !CanRespond || !IsUnlocked(guest, xp, config)) return false;
+        if (guest != expectedGuest || !CanRespond || !IsUnlocked(guest, state.reputationXp, config)) return false;
         if (choice != VipDecision.Later && choice != VipDecision.Accepted && choice != VipDecision.Declined)
             return false;
 
         decision = choice;
-        if (choice == VipDecision.Accepted) EnsureRequests();
+        if (choice == VipDecision.Accepted) EnsureRequests(state);
         return true;
     }
 
+    // Preview and waiting requests use the live roster. No role is assigned or consumed.
+    public int StaffStarCap(int index, GameState state)
+    {
+        if (decision == VipDecision.Accepted && requests[index].staffStarCap > 0)
+            return requests[index].staffStarCap;
+
+        StaffRole role = VipOffer.For(guest).requests[index].role;
+        return role == StaffRole.None || state.HasRole(role) ? FullStars : MissingStaffStars;
+    }
+
     // BRYN-143 saves can already contain an accepted invitation without a board.
-    public void EnsureRequests()
+    public void EnsureRequests(GameState state)
     {
         if (decision != VipDecision.Accepted) return;
         var offer = VipOffer.For(guest);
@@ -60,18 +75,24 @@ public class VipInvitation
             {
                 status = offer.requests[i].materials > 0 ? VipRequestStatus.Missing : VipRequestStatus.Ready
             };
+            // Older saves have no record of the roster at the start of service.
+            var progress = requests[i];
+            if (progress.staffStarCap == 0 &&
+                (progress.status == VipRequestStatus.InProgress || progress.status == VipRequestStatus.Completed))
+                progress.staffStarCap = StaffStarCap(i, state);
         }
     }
 
     public int ActiveRequest => requests == null ? -1 :
         Array.FindIndex(requests, r => r.status == VipRequestStatus.InProgress);
 
-    public int StartNext(float seconds)
+    public int StartNext(float seconds, GameState state)
     {
         if (decision != VipDecision.Accepted || !arrived || ActiveRequest >= 0) return -1;
         int index = Array.FindIndex(requests, r => r.status == VipRequestStatus.Ready);
         if (index < 0) return -1;
 
+        requests[index].staffStarCap = StaffStarCap(index, state);
         requests[index].status = VipRequestStatus.InProgress;
         requests[index].secondsLeft = Math.Max(0.1f, seconds);
         return index;
