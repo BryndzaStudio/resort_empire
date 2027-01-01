@@ -107,7 +107,8 @@ public class ResultScreen : MonoBehaviour
 
         // BRYN-123: use the credited values, even if the configuration changes.
         resortValueText.text = $"Hodnota rezortu: {TopBarHud.Format(result.resortValueTotal)}" +
-                               $"  (+{TopBarHud.Format(result.resortValueEarned)})";
+                               $" (+{TopBarHud.Format(result.resortValueEarned)})" +
+                               $"  ·  Reputácia: +{TopBarHud.Format(result.reputationXpEarned)} XP";
 
         // BRYN-83/84: budovy bez bottlenecku a s bottleneckom.
         goodText.text = BuildingList(result, false);

@@ -2,7 +2,7 @@ using System.Globalization;
 using TMPro;
 using UnityEngine;
 
-// BRYN-14: top bar with coins, energy and resort value.
+// BRYN-14/129: top bar with coins, energy, resort value and reputation.
 // GameState has no change events yet, so the values are compared in Update
 // and a text is redrawn only when its value changed.
 public class TopBarHud : MonoBehaviour
@@ -10,6 +10,7 @@ public class TopBarHud : MonoBehaviour
     [SerializeField] private TMP_Text coinsText;
     [SerializeField] private TMP_Text energyText;
     [SerializeField] private TMP_Text resortValueText;
+    [SerializeField] private TMP_Text reputationText;
 
     // BRYN-16: forecast of the next wave, shown only while no wave is running.
     [SerializeField] private GameObject forecastRoot;
@@ -28,6 +29,7 @@ public class TopBarHud : MonoBehaviour
     private int lastCoins;
     private int lastEnergy;
     private int lastResortValue;
+    private int lastReputationXp;
 
     private bool forecastKnown;
     private bool lastForecastVisible;
@@ -71,6 +73,13 @@ public class TopBarHud : MonoBehaviour
         {
             lastResortValue = state.resortValue;
             SetText(resortValueText, state.resortValue);
+        }
+
+        if (!hasShown || state.reputationXp != lastReputationXp)
+        {
+            lastReputationXp = state.reputationXp;
+            if (reputationText != null)
+                reputationText.text = Format(state.reputationXp) + " XP";
         }
 
         hasShown = true;

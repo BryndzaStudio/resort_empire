@@ -502,7 +502,7 @@ public class WaveManager : MonoBehaviour
             );
 
 
-        // BRYN-70/71/122: Award coins, energy and resort value after the wave ends.
+        // BRYN-70/71/122/129: Credit all rewards once at the end of the wave.
         GameManager manager = GameManager.Instance;
 
         if (manager != null && manager.CurrentState != null)
@@ -523,16 +523,19 @@ public class WaveManager : MonoBehaviour
                 Mathf.Clamp(result.stars, 0, 5) * energyPerStar;
 
             int valueGain = WaveRewardCalculator.CalculateResortValue(result.stars, manager.Config);
+            int xpGain = WaveRewardCalculator.CalculateReputationXp(result.stars, manager.Config);
 
             manager.CurrentState.coins += coinReward;
             manager.CurrentState.energy += energyReward;
             manager.CurrentState.resortValue += valueGain;
+            manager.CurrentState.reputationXp += xpGain;
 
             // Store the actual awarded amounts.
             result.coinsEarned = coinReward;
             result.energyEarned = energyReward;
             result.resortValueEarned = valueGain;
             result.resortValueTotal = manager.CurrentState.resortValue;
+            result.reputationXpEarned = xpGain;
 
             // Save all rewards together.
             manager.SaveGame();

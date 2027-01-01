@@ -158,6 +158,7 @@ public class GameStateTester : MonoBehaviour
                 $"Materials: {state.materials}, " +
                 $"Energy: {state.energy}, " +
                 $"Resort Value: {state.resortValue}, " +
+                $"Reputation: {state.reputationXp} XP, " +
                 $"Workers: {state.workerCount}/{GameManager.Instance.WorkerLimit}, " +
                 $"Paid hires: {state.hiredWorkerCount}, next cost: {GameManager.Instance.NextWorkerCost}, " +
                 $"Managers and VIP specialists: {string.Join(", ", state.hiredRoles)}, " +

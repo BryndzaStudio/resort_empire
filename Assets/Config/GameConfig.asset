@@ -24,6 +24,11 @@ MonoBehaviour:
   resortValueFor3Stars: 200
   resortValueFor4Stars: 350
   resortValueFor5Stars: 500
+  reputationXpFor1Star: 10
+  reputationXpFor2Stars: 25
+  reputationXpFor3Stars: 50
+  reputationXpFor4Stars: 75
+  reputationXpFor5Stars: 100
   satisfiedWaitSeconds: 8
   unhappyWaitSeconds: 40
   minSatisfactionFor2Stars: 20

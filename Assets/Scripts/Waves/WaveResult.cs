@@ -35,6 +35,7 @@ public class WaveResult
     // BRYN-123: snapshot after the wave reward has been credited.
     public int resortValueEarned;
     public int resortValueTotal;
+    public int reputationXpEarned;
 }
 
 // BRYN-85: nespokojný hosť, ktorý pred vyhodnotením vlny odíde na loď. Vyjde z budovy, kde ho obslúžili.
