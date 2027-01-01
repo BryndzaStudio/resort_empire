@@ -23,13 +23,14 @@ These controls work while the game is running in Unity Play mode, provided the `
 | F8  | Enable upgrade testing, unlock all buildings and disable saving until Play Mode ends |
 | F9  | Enable the same test mode and set all buildings to level 5 |
 | V   | After F8 or F9, cycle to the next VIP invitation, including after accepting a visit |
+| M   | After F8 or F9, add 10 test materials for VIP requests |
 | L   | Cycle building levels through 1–3, or 1–5 in upgrade test mode |
 | F   | Toggle between normal speed and 10× speed |
 | R   | Trigger a Sudden rush now in the running wave (BRYN-56/57) |
 | 1 / 2 / 3 | Preview the small boat, passenger boat or yacht at the pier between waves |
 | T | Play or restart the selected boat's arrival, disembarkation and departure |
 | 0 | End the boat preview and restore Start Wave |
-| P   | Print game state, staffing, next worker price, current VIP guest and invitation decision |
+| P   | Print game state, materials, staffing, next worker price, current VIP guest and invitation decision |
 
 Click inside the Game view before using the controls.
 
@@ -78,7 +79,7 @@ Click inside the Game view before using the controls.
 ## Plavba a náhľad lodí (BRYN-20, BRYN-49, BRYN-94)
 
 - V scéne `SampleScene` spusti Play Mode a klikni do okna Game. Medzi vlnami stlač **1**, **2** alebo **3**. Loď sa hneď ukáže pri móle. **T** prehrá celú skúšobnú plavbu, aj keď si ešte nevybral loď. **0** ukončí náhľad a vráti tlačidlo Start Wave.
-- Malá loď privezie dvoch bežných hostí. V náhľade strednej lode a jachty vystúpia všetci štyria VIP hostia. Náhľad nemení stav hry, rady ani štatistiky. V bežnej vlne jazdí malá loď a počet hostí riadi `WaveManager`.
+- V náhľade malá loď privezie dvoch bežných hostí, zo strednej lode a jachty vystúpia všetci štyria VIP hostia. Náhľad nemení stav hry, rady ani štatistiky. Vo vlne bez prichádzajúceho VIP hosťa jazdí malá loď. Ak s vlnou prichádza VIP hosť, všetkých privezie stredná loď.
 - `BoatController` čaká na `WaveEvents.StartWaveRequested`. Po vystúpení hostí ostáva pri móle až do ukončenia obsluhy a pred odchodom vezme späť nespokojných hostí.
 - `BoatMotion` na prefabe `Boat` používa pivot obrázka ako výstup na palube. Vzdialenosť od `PierStart` sa nastavuje cez `Boarding Distance` v smere od `PierEnd`. Body `Stern` a `Bow` určujú polohu peny a tieňa voči pivotu po zrkadlení. Plavba aj kolísanie používajú herný čas.
 
@@ -223,10 +224,18 @@ Click inside the Game view before using the controls.
 ## VIP invitations (BRYN-143)
 
 - Open **VIP pozvánka** below **Stav rezortu** before or during a wave. The wave keeps running while the preview is open. The result screen takes priority when the wave ends.
-- **Prijať** saves the visit. Reopen **VIP návšteva** to review the same guest across waves and restarts. The visit stays active until visit completion is implemented.
+- **Prijať** reserves a place on the next wave boat. Accept before starting a wave to bring the VIP with that wave. Accept during a wave to bring the VIP with the following one. **VIP • ďalšia vlna** opens the board while waiting, **VIP prichádza** during arrival and **VIP návšteva** once ashore.
 - **Neskôr** keeps the offer available across waves. **Odmietnuť** hides it until the wave ends. Declined and unanswered offers rotate to the next guest on wave completion. No choice changes resources, ratings or regular guest counts.
-- New games and older saves start with the Travel Blogger, followed by the Wedding Couple, Investor and Influencer. `Assets/Scripts/Core/VipOffer.cs` contains example requests and material quantities for each guest. The preview lists buildings, staff and materials. Request fulfillment, scoring and rewards are separate stories.
+- New games and older saves start with the Travel Blogger, followed by the Wedding Couple, Investor and Influencer. `Assets/Scripts/Core/VipOffer.cs` defines each guest's destinations, staff and material costs for both the preview and board.
 - To review all four offers without changing your save, enter Play Mode, press **F8**, then use **V** to cycle guests and **P** to inspect the saved decision in memory.
+
+## VIP request board (BRYN-147)
+
+- The medium boat brings the VIP and the usual number of regular guests together. Follow the dark teal **VIP** badge with a gold rim as the visitor steps off first during the docking pause. Later waves use the small boat while the VIP remains on the island. The VIP never enters regular queues, occupies a service seat or contributes to wave statistics and ratings.
+- Each visit has three basic requests and one optional bonus. **Čaká na materiály** means the player must tap **Dodať** and confirm the full amount. Delivery deducts materials once and makes that request **Pripravená**. Zero-cost requests start ready.
+- Once ashore, the VIP automatically starts the first ready request in list order, skipping any still waiting for materials. **VIP je na ceste** indicates travel. **Prebieha** counts down only at the destination, for 10 seconds by default (`GameConfig.vipRequestSeconds`). **Dokončená** indicates completion. Missing staff and locked buildings do not prevent service. SPA uses its visual location and cruises use the pier.
+- The save includes the material balance, request states, service time remaining and the guest's position on land. `WaveSnapshot.carriesVip` preserves the passenger list when an interrupted wave resumes. Visitors already ashore resume in place. The visitor strolls while waiting and stays after completion. Departure, ratings and rewards belong to BRYN-156.
+- Materials start at zero. Wave rewards are pending BRYN-126. In Play Mode press **F8** or **F9** to disable saving, then **M** to add 10 materials. Accept a guest, start a wave, watch the arrival, reopen the board and supply a request. Use **V** to cycle guests for testing. **K** pauses and resumes service.
 
 ## Managers and VIP specialists (BRYN-38)
 

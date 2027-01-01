@@ -122,7 +122,7 @@ public class StaffChangeIndicator : MonoBehaviour
     }
 
     // Biela kapsula (obdĺžnik s polkruhovými koncami) s vyhladenou hranou.
-    private static Sprite GetPillSprite()
+    internal static Sprite GetPillSprite()
     {
         if (pillSprite != null)
         {

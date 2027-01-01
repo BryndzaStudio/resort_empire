@@ -8,6 +8,7 @@ public class GameState
     public const int StartingBuildingLevel = 1;
 
     public int coins;
+    public int materials;
     public int energy;
     public int resortValue;
     public List<BuildingState> buildings;
@@ -26,6 +27,20 @@ public class GameState
 
     // BRYN-143: old saves start with the first invitation.
     public VipInvitation vip = new VipInvitation();
+
+    public bool TrySupplyVipRequest(int index, int quotedCost)
+    {
+        if (vip.decision != VipDecision.Accepted || index < 0 || index >= vip.requests.Length)
+            return false;
+        var request = vip.requests[index];
+        int cost = VipOffer.For(vip.guest).requests[index].materials;
+        if (request.status != VipRequestStatus.Missing || cost != quotedCost || materials < cost)
+            return false;
+
+        materials -= cost;
+        request.status = VipRequestStatus.Ready;
+        return true;
+    }
 
     // BRYN-51: priebeh rozbehnutej vlny (po vypnutí a zapnutí hry vlna pokračuje). Starý save ho nemá = žiadna vlna.
     public WaveSnapshot wave = new WaveSnapshot();

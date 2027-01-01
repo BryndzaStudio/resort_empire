@@ -44,9 +44,9 @@ public class IslandView : MonoBehaviour
         public Vector2 badgeLocalPosition;
     }
 
-#if UNITY_EDITOR
     // SPA je zatiaľ iba vizuálny náhľad, bez herného stavu.
     [SerializeField] private SpriteRenderer spaPreview;
+#if UNITY_EDITOR
     [SerializeField] private Sprite[] spaLevels;
     private BuildingState previewReception;
 
@@ -66,6 +66,21 @@ public class IslandView : MonoBehaviour
 
     // Budovy, ktoré sme vytvorili, aby sme ich vedeli neskôr zmazať.
     private readonly List<BuildingView> spawnedBuildings = new List<BuildingView>();
+
+    // BRYN-147: stand beside the entrance, clear of the service queue. Even a
+    // locked building has an island location and does not block a VIP request.
+    public Vector3 VipStop(VipDestination destination)
+    {
+        if (destination == VipDestination.Spa && spaPreview != null)
+            return spaPreview.transform.position + Vector3.down * 2.2f;
+
+        foreach (BuildingView view in spawnedBuildings)
+            if (view.Type == (BuildingType)destination)
+                return view.GuestEntrancePosition + Vector3.down * 0.8f;
+
+        Debug.LogWarning($"Missing VIP stop for {destination}. Using the central path.");
+        return transform.position + new Vector3(1.85f, -1.9f);
+    }
 
     // Start beží až po Awake v GameManageri, takže stav hry je už načítaný.
     private void Start()

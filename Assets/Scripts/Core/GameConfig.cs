@@ -11,6 +11,9 @@ public class GameConfig : ScriptableObject
     [Min(0)] public int startingCoins = 1000;
     [Min(0)] public int startingEnergy = 100;
 
+    [Header("VIP requests")]
+    [Min(0.1f)] public float vipRequestSeconds = 10f;
+
     [Header("Managers and VIP specialists")]
     [Min(1)] public int managerCost = 800;
     [Min(1)] public int specialistCost = 1000;

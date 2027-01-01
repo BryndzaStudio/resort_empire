@@ -35,6 +35,9 @@ public sealed class BoatMotion : MonoBehaviour
     public bool Vip { get; private set; }
     public Vector3 BoardingPoint => dock;
 
+    // The first VIP vessel on the Boat prefab is the medium passenger boat.
+    public int VipVesselIndex => Mathf.Max(0, System.Array.FindIndex(vessels, v => v.vip));
+
     public void Prepare(Vector3 pierStart, Vector3 pierEnd, int index = 0)
     {
         if (hull == null)

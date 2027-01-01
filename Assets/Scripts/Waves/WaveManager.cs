@@ -192,6 +192,7 @@ public class WaveManager : MonoBehaviour
 
     private void Start()
     {
+        boat = FindAnyObjectByType<BoatController>();
         startWaveButton = FindAnyObjectByType<StartWaveButton>(FindObjectsInactive.Include);
         resultScreen = FindAnyObjectByType<ResultScreen>(FindObjectsInactive.Include);
 
@@ -227,6 +228,7 @@ public class WaveManager : MonoBehaviour
         if (!IsWaveRunning) return snapshot;
 
         snapshot.running = true;
+        snapshot.carriesVip = boat != null && boat.VipPassenger.HasValue;
         snapshot.waveGuests = waveGuests;
         snapshot.arrivedGuests = arrivedGuests;
         snapshot.servedGuests = CurrentServed() - servedGuestsAtStart;
@@ -280,7 +282,6 @@ public class WaveManager : MonoBehaviour
         WaveRating.RestoreUnhappyGuests(saved.unhappyGuests); // BRYN-85
         state = arrivedGuests < waveGuests ? WaveState.Arriving : WaveState.WaitingForQueues;
 
-        boat = FindAnyObjectByType<BoatController>();
         if (boat != null && GuestManager.Instance != null)
         {
             GuestManager.Instance.RestoreGuests(saved.guests, boat.SpawnRestoredGuest);
@@ -289,7 +290,7 @@ public class WaveManager : MonoBehaviour
         int boatRemaining = (waveGuests - extraGuests) - (arrivedGuests - extraArrived);
         if (boat != null)
         {
-            boat.ResumeWave(boatRemaining);
+            boat.ResumeWave(boatRemaining, saved.carriesVip);
         }
         if (SuddenRush.Instance != null)
         {

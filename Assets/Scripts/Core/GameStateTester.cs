@@ -133,6 +133,14 @@ public class GameStateTester : MonoBehaviour
             }
         }
 
+        // BRYN-147: material rewards are a separate story. Only grant test stock in no-save mode.
+        if (TestingUpgrades && Input.GetKeyDown(KeyCode.M))
+        {
+            GameState state = GameManager.Instance.CurrentState;
+            state.materials += 10;
+            Debug.Log($"Materials: {state.materials}");
+        }
+
         // BRYN-143: cycle all offers only in the existing no-save test mode.
         if (Input.GetKeyDown(KeyCode.V) && TestingUpgrades)
         {
@@ -147,6 +155,7 @@ public class GameStateTester : MonoBehaviour
 
             Debug.Log(
                 $"Coins: {state.coins}, " +
+                $"Materials: {state.materials}, " +
                 $"Energy: {state.energy}, " +
                 $"Resort Value: {state.resortValue}, " +
                 $"Workers: {state.workerCount}/{GameManager.Instance.WorkerLimit}, " +
