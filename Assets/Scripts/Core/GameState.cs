@@ -16,6 +16,10 @@ public class GameState
     public int hiredWorkerCount;
     // One entry per worker. Repeated building IDs represent workers sharing a building.
     public List<BuildingType> workerAssignments;
+    // BRYN-38: managers and VIP specialists never occupy worker slots.
+    public List<StaffRole> hiredRoles = new List<StaffRole>();
+
+    public bool HasRole(StaffRole role) => hiredRoles.Contains(role);
 
     // BRYN-26: počet dokončených vĺn (míľnik na odomknutie budov). Starý save ho nemá, preto začína na 0.
     public int wavesCompleted;

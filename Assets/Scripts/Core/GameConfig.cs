@@ -11,6 +11,11 @@ public class GameConfig : ScriptableObject
     [Min(0)] public int startingCoins = 1000;
     [Min(0)] public int startingEnergy = 100;
 
+    [Header("Managers and VIP specialists")]
+    [Min(1)] public int managerCost = 800;
+    [Min(1)] public int specialistCost = 1000;
+    [Range(1f, 1.4f)] public float managerSpeedMultiplier = 1.2f;
+
     [Header("Worker hiring")]
     [Min(1)] public int firstWorkerCost = 400;
     [Min(1)] public int workerCostIncrease = 200;

@@ -28,7 +28,7 @@ These controls work while the game is running in Unity Play mode, provided the `
 | 1 / 2 / 3 | Preview the small boat, passenger boat or yacht at the pier between waves |
 | T | Play or restart the selected boat's arrival, disembarkation and departure |
 | 0 | End the boat preview and restore Start Wave |
-| P   | Print the game state, worker count and limit, paid hires and next hire price in the Unity Console |
+| P   | Print game state, worker count and limit, paid hires, next worker price, managers and VIP specialists |
 
 Click inside the Game view before using the controls.
 
@@ -205,7 +205,7 @@ Click inside the Game view before using the controls.
 ## Staff transfers and service (BRYN-33, BRYN-34, BRYN-35, BRYN-36, BRYN-39, BRYN-139, BRYN-142)
 
 - `BuildingState.workerSlots` gives one worker slot at levels 1–3, two at level 4 and three at level 5. Guest capacity is independent.
-- Tap an unlocked building and choose **Presunúť personál**. Empty buildings receive workers and full ones send them. For a partially staffed building, choose **Presunúť sem** to receive or **Presunúť odtiaľto** to send. Pick another building to move one worker. Locked buildings are excluded and full destinations are disabled.
+- Tap an unlocked building and choose **Presunúť** between waves or **Presunúť personál** during a wave. Empty buildings receive workers and full ones send them. For a partially staffed building, choose **Presunúť sem** to receive or **Presunúť odtiaľto** to send. Pick another building to move one worker. Locked buildings are excluded and full destinations are disabled.
 - Transfers are immediate and free, before or during a wave. `GameManager.TryTransferStaff` checks application pause and `Time.timeScale` before changing anything. The controls are disabled while paused; no new pause screen is introduced.
 - `GameState.workerAssignments` stores one building ID per worker. Repeated IDs represent multiple workers at the same building. `WorkersAt` counts them and `IsStaffed` checks whether at least one is present. Assignments carry over between waves.
 - New games assign two workers to Restaurant and BeachBar, leaving Reception empty. Unlocking Pool or Bungalows adds a free worker to that building and preserves previous assignments.
@@ -218,6 +218,13 @@ Click inside the Game view before using the controls.
 - The first hire costs 400 coins. Each paid hire raises the next price by 200 across the resort. Transfers and building unlocks leave the price unchanged. Saves store `hiredWorkerCount` and assignments.
 - Hiring stops at 80% of all unlocked worker slots, rounded down, counting free staff too. Tune `firstWorkerCost`, `workerCostIncrease` and `workerCapRatio` in `GameConfig`. At least one slot stays free.
 - Regular upgrades currently end at level 3, where free staff already reach the limit. In Play Mode press **F9** for 15 slots and a hiring limit of 12. Confirm a hire and check that the next offer rises to 600. Press **P** to inspect the roster. F9 disables saving for that session.
+
+## Managers and VIP specialists (BRYN-38)
+
+- Between waves, open any unlocked building and tap **Manažér a VIP**. Each role is a one-time purchase. Managers and specialists use no worker slots and leave worker prices unchanged. Older saves start with an empty `GameState.hiredRoles` list.
+- Each building has its own manager. Reception has the Receptionist, Restaurant the Chef, Beach Bar the Bartender, Pool the Lifeguard and Bungalows the Bellhop. Each costs 800 coins and multiplies service speed by 1.2 for all seats in that building, including when unstaffed or boosted.
+- Butler and Captain cost 1,000 coins each and belong to the whole resort. They have no wave effect. Future VIP requests can check ownership with `GameState.HasRole`. VIP requests are outside this story.
+- Tune `managerCost`, `specialistCost` and `managerSpeedMultiplier` in `GameConfig`. In Play Mode use **F9** to test without saving, hire a manager, then tap **Späť** to compare service time. Press **P** to inspect the roster.
 - `StaffAllocationPanel` builds uGUI/TMP controls using the sprites already assigned to `BuildingUpgradePanel`. No prefab, scene, input-system or package changes are needed.
 
 ## Sudden rush (BRYN-56, BRYN-57)

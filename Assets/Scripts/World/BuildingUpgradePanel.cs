@@ -42,6 +42,8 @@ public class BuildingUpgradePanel : MonoBehaviour
     private static readonly Color WarningColor = new Color(0.75f, 0.15f, 0.1f);
 
     private GameObject root;
+    private Button rolesButton;
+    private StaffHiringPanel hiringPanel;
     private TMP_Text titleText;
     private TMP_Text infoText;
     private TMP_Text reasonText;
@@ -98,6 +100,7 @@ public class BuildingUpgradePanel : MonoBehaviour
         building = state;
         selectedView = view;
 
+        hiringPanel.Hide();
         root.SetActive(true);
         Refresh();
     }
@@ -126,6 +129,19 @@ public class BuildingUpgradePanel : MonoBehaviour
             return;
         }
 
+        bool betweenWaves = WaveManager.Instance != null && WaveManager.Instance.IsAwaitingWave;
+        if (hiringPanel.IsOpen)
+        {
+            if (betweenWaves && building.isActive)
+            {
+                hiringPanel.Refresh();
+                return;
+            }
+            hiringPanel.Hide();
+        }
+        rolesButton.gameObject.SetActive(betweenWaves);
+        rolesButton.interactable = building.isActive && GameManager.Instance.CanHireStaff;
+
         int cost = BuildingState.UpgradeCost(building.level);
         bool canUpgrade = CanUpgrade(out string reason);
 
@@ -135,7 +151,11 @@ public class BuildingUpgradePanel : MonoBehaviour
         if (selectedView != null)
             staff += $"\nObsluha hosťa: {selectedView.ServiceSeconds:0.0} s";
         staffButton.interactable = building.isActive && GameManager.Instance.CanTransferStaff;
-        staffButtonText.text = GameManager.Instance.CanTransferStaff ? "Presunúť personál" : "Personál (pauza)";
+        staffButtonText.text = !GameManager.Instance.CanTransferStaff ? "Pauza" :
+            betweenWaves ? "Presunúť" : "Presunúť personál";
+        RectTransform staffRect = (RectTransform)staffButton.transform;
+        staffRect.anchorMin = new Vector2(betweenWaves ? 0.10f : 0.18f, 0.07f);
+        staffRect.anchorMax = new Vector2(betweenWaves ? 0.47f : 0.82f, 0.18f);
 
         // Na maxime nie je cena ani minca, preto text tlačidla zaberie celú šírku (inak pôvodné ukotvenie 0.05 - 0.55).
         RectTransform buttonTextRect = (RectTransform)buttonText.transform;
@@ -164,7 +184,6 @@ public class BuildingUpgradePanel : MonoBehaviour
 
 
         // Hiring and boosts use the same space in different wave phases.
-        bool betweenWaves = WaveManager.Instance != null && WaveManager.Instance.IsAwaitingWave;
         boostButton.gameObject.SetActive(!betweenWaves);
         boostReasonText.gameObject.SetActive(!betweenWaves);
         hireStatusText.gameObject.SetActive(betweenWaves);
@@ -515,6 +534,14 @@ public class BuildingUpgradePanel : MonoBehaviour
         staffButtonText = NewText("Label", staffImage.transform, 32f, Color.white,
             new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f));
 
+        hiringPanel = new StaffHiringPanel(this, panel.gameObject);
+        Image rolesImage = NewImage("RolesButton", panel.transform, secondaryButtonSprite,
+            new Color(0.95f, 0.74f, 0.30f), new Vector2(0.48f, 0.07f), new Vector2(0.90f, 0.18f));
+        rolesButton = rolesImage.gameObject.AddComponent<Button>();
+        rolesButton.targetGraphic = rolesImage;
+        rolesButton.onClick.AddListener(() => hiringPanel.Show(building));
+        NewText("Label", rolesImage.transform, 28f, TextColor,
+            new Vector2(0.07f, 0.1f), new Vector2(0.93f, 0.9f)).text = "Manažér a VIP";
 
         Vector2 topRight = Vector2.one;
         Image closeImage = NewImage("Close", panel.transform, closeSprite, new Color(0.85f, 0.2f, 0.15f), topRight, topRight);
@@ -543,7 +570,7 @@ public class BuildingUpgradePanel : MonoBehaviour
         return rect;
     }
 
-    private static Image NewImage(string name, Transform parent, Sprite sprite, Color fallbackColor, Vector2 anchorMin, Vector2 anchorMax)
+    internal static Image NewImage(string name, Transform parent, Sprite sprite, Color fallbackColor, Vector2 anchorMin, Vector2 anchorMax)
     {
         Image image = NewRect(name, parent, anchorMin, anchorMax).gameObject.AddComponent<Image>();
         image.sprite = sprite;
@@ -551,7 +578,7 @@ public class BuildingUpgradePanel : MonoBehaviour
         return image;
     }
 
-    private static TMP_Text NewText(string name, Transform parent, float size, Color color, Vector2 anchorMin, Vector2 anchorMax)
+    internal static TMP_Text NewText(string name, Transform parent, float size, Color color, Vector2 anchorMin, Vector2 anchorMax)
     {
         TextMeshProUGUI text = NewRect(name, parent, anchorMin, anchorMax).gameObject.AddComponent<TextMeshProUGUI>();
         text.fontSize = size;
