@@ -109,6 +109,17 @@ public class BuildingState
         return -1;
     }
 
+    // BRYN-82: Reputácia sprístupní kúpu aj pred pôvodným míľnikom vĺn.
+    public static int UnlockXp(BuildingType type, GameConfig config)
+    {
+        return type switch
+        {
+            BuildingType.Pool => Math.Max(0, config?.poolUnlockXp ?? 100),
+            BuildingType.Bungalows => Math.Max(0, config?.bungalowsUnlockXp ?? 300),
+            _ => -1
+        };
+    }
+
     // BRYN-27: Cena odomknutia v minciach. Vráti -1, ak sa budova neodomyká.
     public static int UnlockCost(BuildingType type)
     {

@@ -32,6 +32,15 @@ public class GameConfig : ScriptableObject
     [Min(0)] public int reputationXpFor4Stars = 75;
     [Min(0)] public int reputationXpFor5Stars = 100;
 
+    [Header("Sprístupnenie budov podľa reputácie (BRYN-82)")]
+    [Min(0)] public int poolUnlockXp = 100;
+    [Min(0)] public int bungalowsUnlockXp = 300;
+
+    [Header("VIP hostia podľa reputácie (BRYN-82)")]
+    [Min(0)] public int weddingCoupleUnlockXp = 200;
+    [Min(0)] public int investorUnlockXp = 500;
+    [Min(0)] public int influencerUnlockXp = 750;
+
     [Header("VIP requests")]
     [Min(0.1f)] public float vipRequestSeconds = 10f;
 

@@ -40,8 +40,9 @@ public class WaveProgressTracker : MonoBehaviour
             return;
         }
 
-        manager.CurrentState.wavesCompleted++;
-        manager.CurrentState.vip.OnWaveCompleted();
+        GameState state = manager.CurrentState;
+        state.wavesCompleted++;
+        state.vip.OnWaveCompleted(state.reputationXp, manager.Config);
         saveAtFrame = Time.frameCount + 1;
     }
 

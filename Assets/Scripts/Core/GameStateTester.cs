@@ -141,12 +141,20 @@ public class GameStateTester : MonoBehaviour
             Debug.Log($"Materials: {state.materials}");
         }
 
-        // BRYN-143: cycle all offers only in the existing no-save test mode.
+        // BRYN-82: test reputation thresholds without changing the saved game.
+        if (TestingUpgrades && Input.GetKeyDown(KeyCode.X))
+        {
+            var state = GameManager.Instance.CurrentState;
+            state.reputationXp += 50;
+            Debug.Log($"Reputation: {state.reputationXp} XP");
+        }
+
+        // BRYN-143: cycle unlocked offers only in the existing no-save test mode.
         if (Input.GetKeyDown(KeyCode.V) && TestingUpgrades)
         {
-            VipInvitation vip = GameManager.Instance.CurrentState.vip;
-            vip.decision = VipDecision.Pending;
-            vip.OnWaveCompleted();
+            var state = GameManager.Instance.CurrentState;
+            state.vip.decision = VipDecision.Pending;
+            state.vip.OnWaveCompleted(state.reputationXp, GameManager.Instance.Config);
         }
 
         if (Input.GetKeyDown(KeyCode.P))

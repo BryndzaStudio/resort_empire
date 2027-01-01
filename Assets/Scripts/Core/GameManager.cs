@@ -129,6 +129,7 @@ public class GameManager : MonoBehaviour
         if (SaveSystem.HasSave())
         {
             CurrentState = SaveSystem.Load();
+            CurrentState?.vip.ValidateOffer(CurrentState.reputationXp, config);
         }
 
         if (CurrentState == null)

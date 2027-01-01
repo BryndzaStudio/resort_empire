@@ -25,9 +25,21 @@ public class VipInvitation
 
     public bool CanRespond => decision == VipDecision.Pending || decision == VipDecision.Later;
 
-    public bool Respond(VipGuest expectedGuest, VipDecision choice)
+    public static bool IsUnlocked(VipGuest candidate, int xp, GameConfig config)
     {
-        if (guest != expectedGuest || !CanRespond) return false;
+        return candidate switch
+        {
+            VipGuest.TravelBlogger => true,
+            VipGuest.WeddingCouple => xp >= (config?.weddingCoupleUnlockXp ?? 200),
+            VipGuest.Investor => xp >= (config?.investorUnlockXp ?? 500),
+            VipGuest.Influencer => xp >= (config?.influencerUnlockXp ?? 750),
+            _ => false
+        };
+    }
+
+    public bool Respond(VipGuest expectedGuest, VipDecision choice, int xp, GameConfig config)
+    {
+        if (guest != expectedGuest || !CanRespond || !IsUnlocked(guest, xp, config)) return false;
         if (choice != VipDecision.Later && choice != VipDecision.Accepted && choice != VipDecision.Declined)
             return false;
 
@@ -76,10 +88,30 @@ public class VipInvitation
         return true;
     }
 
-    public void OnWaveCompleted()
+    // BRYN-82: keep accepted visits, including passengers still waiting for a boat.
+    public void ValidateOffer(int xp, GameConfig config)
     {
-        if (decision == VipDecision.Accepted || decision == VipDecision.Later) return;
-        guest = guest == VipGuest.Influencer ? VipGuest.TravelBlogger : guest + 1;
+        if (CanRespond && !IsUnlocked(guest, xp, config))
+            SetOffer(VipGuest.TravelBlogger);
+    }
+
+    public void OnWaveCompleted(int xp, GameConfig config)
+    {
+        if (decision == VipDecision.Accepted) return;
+        if (decision == VipDecision.Later && IsUnlocked(guest, xp, config)) return;
+
+        // The blogger is always available, even when all other guests are locked.
+        var next = guest;
+        do
+        {
+            next = next >= VipGuest.Influencer ? VipGuest.TravelBlogger : next + 1;
+        } while (!IsUnlocked(next, xp, config));
+        SetOffer(next);
+    }
+
+    private void SetOffer(VipGuest next)
+    {
+        guest = next;
         decision = VipDecision.Pending;
         arrived = false;
         position = default;
