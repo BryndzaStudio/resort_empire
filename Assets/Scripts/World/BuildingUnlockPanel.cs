@@ -175,6 +175,7 @@ public class BuildingUnlockPanel : MonoBehaviour
 
                 state.coins -= cost;
                 state.ActivateBuilding(target);
+                manager.AddBuildingValue(GameState.StartingBuildingLevel);
 
                 manager.SaveGame();
 

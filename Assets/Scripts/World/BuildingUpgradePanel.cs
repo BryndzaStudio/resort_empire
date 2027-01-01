@@ -357,6 +357,7 @@ public class BuildingUpgradePanel : MonoBehaviour
 
                 state.coins -= cost;
                 target.level++;
+                manager.AddBuildingValue(target.level);
 
                 manager.SaveGame();
 

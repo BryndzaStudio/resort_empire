@@ -11,6 +11,13 @@ public class GameConfig : ScriptableObject
     [Min(0)] public int startingCoins = 1000;
     [Min(0)] public int startingEnergy = 100;
 
+    [Header("Resort value gains (BRYN-121)")]
+    [Min(0)] public int buildingPurchaseValue = 500;
+    [Min(0)] public int upgradeToLevel2Value = 750;
+    [Min(0)] public int upgradeToLevel3Value = 1000;
+    [Min(0)] public int upgradeToLevel4Value = 1500;
+    [Min(0)] public int upgradeToLevel5Value = 2000;
+
     [Header("VIP requests")]
     [Min(0.1f)] public float vipRequestSeconds = 10f;
 

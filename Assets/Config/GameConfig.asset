@@ -14,6 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameConfig
   startingCoins: 1000
   startingEnergy: 100
+  buildingPurchaseValue: 500
+  upgradeToLevel2Value: 750
+  upgradeToLevel3Value: 1000
+  upgradeToLevel4Value: 1500
+  upgradeToLevel5Value: 2000
   satisfiedWaitSeconds: 8
   unhappyWaitSeconds: 40
   minSatisfactionFor2Stars: 20
