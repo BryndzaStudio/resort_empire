@@ -531,6 +531,8 @@ public class WaveManager : MonoBehaviour
             // Store the actual awarded amounts.
             result.coinsEarned = coinReward;
             result.energyEarned = energyReward;
+            result.resortValueEarned = valueGain;
+            result.resortValueTotal = manager.CurrentState.resortValue;
 
             // Save all rewards together.
             manager.SaveGame();
