@@ -143,6 +143,7 @@ public class GameStateTester : MonoBehaviour
                 $"Resort Value: {state.resortValue}, " +
                 $"Workers: {state.workerCount}/{GameManager.Instance.WorkerLimit}, " +
                 $"Paid hires: {state.hiredWorkerCount}, next cost: {GameManager.Instance.NextWorkerCost}, " +
+                $"Managers and VIP specialists: {string.Join(", ", state.hiredRoles)}, " +
                 $"Waves completed: {state.wavesCompleted}"
             );
 

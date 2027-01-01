@@ -105,6 +105,10 @@ public class BuildingView : MonoBehaviour, IPointerClickHandler
                     utilization += gain;
                 }
             }
+            // BRYN-38: a manager speeds up every seat, even with no workers.
+            if (state != null && manager != null && manager.CurrentState != null &&
+                manager.CurrentState.HasRole(state.ManagerRole))
+                utilization *= manager.ManagerSpeedMultiplier;
             return baseServiceSeconds * (isBoostActive ? 0.5f : 1f) / utilization;
         }
     }

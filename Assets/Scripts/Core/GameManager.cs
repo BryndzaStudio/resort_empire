@@ -19,6 +19,41 @@ public class GameManager : MonoBehaviour
     public GameState CurrentState { get; private set; }
     private bool applicationPaused;
     public bool CanTransferStaff => !applicationPaused && Time.timeScale > 0f;
+    public bool CanHireStaff => CurrentState != null && CanTransferStaff &&
+        WaveManager.Instance != null && WaveManager.Instance.IsAwaitingWave;
+
+    // BRYN-38: each manager belongs to one building. Specialists are resort-wide.
+    public float ManagerSpeedMultiplier => config != null ? config.managerSpeedMultiplier : 1.2f;
+
+    private static bool IsSpecialist(StaffRole role) =>
+        role == StaffRole.Butler || role == StaffRole.Captain;
+
+    public int RoleCost(StaffRole role)
+    {
+        if (IsSpecialist(role)) return config != null ? config.specialistCost : 1000;
+        return config != null ? config.managerCost : 800;
+    }
+
+    public bool CanHireRole(StaffRole role)
+    {
+        if (!CanHireStaff || role == StaffRole.None || CurrentState.HasRole(role) ||
+            CurrentState.coins < RoleCost(role)) return false;
+
+        if (IsSpecialist(role)) return true;
+        foreach (BuildingState building in CurrentState.buildings)
+            if (building != null && building.isActive && building.ManagerRole == role) return true;
+        return false;
+    }
+
+    public bool TryHireRole(StaffRole role, int quotedCost)
+    {
+        if (!CanHireRole(role) || quotedCost != RoleCost(role)) return false;
+
+        CurrentState.coins -= quotedCost;
+        CurrentState.hiredRoles.Add(role);
+        SaveGame();
+        return true;
+    }
 
     // BRYN-140/141: the resort limit counts both free and paid workers.
     public int WorkerLimit
@@ -36,8 +71,7 @@ public class GameManager : MonoBehaviour
 
     public bool CanHireWorker(BuildingState target)
     {
-        return CurrentState != null && CanTransferStaff && WaveManager.Instance != null &&
-            WaveManager.Instance.IsAwaitingWave && target != null && target.isActive &&
+        return CanHireStaff && target != null && target.isActive &&
             CurrentState.buildings.Contains(target) && CurrentState.WorkersAt(target) < target.workerSlots &&
             CurrentState.workerCount < WorkerLimit && CurrentState.coins >= NextWorkerCost;
     }

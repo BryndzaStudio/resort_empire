@@ -12,6 +12,19 @@ public enum BuildingType
     Bungalows = 4
 }
 
+// BRYN-38: stable IDs for the permanent roster in JSON saves.
+public enum StaffRole
+{
+    None = 0,
+    Receptionist = 1,
+    Chef = 2,
+    Bartender = 3,
+    Lifeguard = 4,
+    Bellhop = 5,
+    Butler = 6,
+    Captain = 7
+}
+
 [Serializable]
 public class BuildingState
 {
@@ -41,6 +54,16 @@ public class BuildingState
 
     // BRYN-139: worker slots are independent of guest seats (MVP §5.3.6).
     public int workerSlots => level >= 5 ? 3 : level == 4 ? 2 : 1;
+
+    public StaffRole ManagerRole => type switch
+    {
+        BuildingType.Reception => StaffRole.Receptionist,
+        BuildingType.Restaurant => StaffRole.Chef,
+        BuildingType.BeachBar => StaffRole.Bartender,
+        BuildingType.Pool => StaffRole.Lifeguard,
+        BuildingType.Bungalows => StaffRole.Bellhop,
+        _ => StaffRole.None
+    };
 
     public BuildingState(BuildingType type)
     {
