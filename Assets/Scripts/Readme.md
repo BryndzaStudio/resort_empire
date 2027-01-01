@@ -242,15 +242,22 @@ Click inside the Game view before using the controls.
 
 - The medium boat brings the VIP and the usual number of regular guests together. Follow the dark teal **VIP** badge with a gold rim as the visitor steps off first during the docking pause. Later waves use the small boat while the VIP remains on the island. The VIP never enters regular queues, occupies a service seat or contributes to wave statistics and ratings.
 - Each visit has three basic requests and one optional bonus. **Čaká na materiály** means the player must tap **Dodať** and confirm the full amount. Delivery deducts materials once and makes that request **Pripravená**. Zero-cost requests start ready.
-- Once ashore, the VIP automatically starts the first ready request in list order, skipping any still waiting for materials. **VIP je na ceste** indicates travel. **Prebieha** counts down only at the destination, for 10 seconds by default (`GameConfig.vipRequestSeconds`). **Dokončená** indicates completion. Missing staff and locked buildings do not prevent service. SPA uses its visual location and cruises use the pier.
+- Once ashore, the VIP automatically starts the first ready request in list order, skipping any still waiting for materials. **VIP je na ceste** indicates travel. **Prebieha** counts down only at the destination, for 10 seconds by default (`GameConfig.vipRequestSeconds`). **Dokončená** indicates completion.
+- The VIP walks to the same entrance as regular guests, disappears with the badge during service and reappears at the door afterwards. This also applies when resuming service from a save. SPA uses the preview building. At locked sites and on the pier the visitor stays visible and service still proceeds.
 - The save includes the material balance, request states, service time remaining and the guest's position on land. `WaveSnapshot.carriesVip` preserves the passenger list when an interrupted wave resumes. Visitors already ashore resume in place. The visitor strolls while waiting and stays after completion. Departure, ratings and rewards belong to BRYN-156.
 - Materials start at zero. Wave rewards are pending BRYN-126. In Play Mode press **F8** or **F9** to disable saving, then **M** to add 10 materials. Accept a guest, start a wave, watch the arrival, reopen the board and supply a request. Use **V** to cycle guests for testing. **K** pauses and resumes service.
+
+## VIP staff requirements (BRYN-150)
+
+- **VIP pozvánka** and **VIP požiadavky** show the required role and maximum stars for each request, including the bonus. A missing manager or specialist limits that request to **3/5**. A hired role or no staff requirement allows **5/5**. Roles apply automatically across visits and never replace materials.
+- Each request saves its cap when it starts, just before the walk. Hiring between waves can improve any request still waiting to start. For older saves, requests already in progress or completed use the saved roster once. BRYN-156 will use these caps for the final visit rating.
+- To check this in Play Mode, press **F8**, open the Travel Blogger invitation and choose **Neskôr**. Hire the Captain via **Manažér a VIP** in an unlocked building. Reopen the invitation and check that the cruise now shows **5/5**. Accept and start a wave. Check-in can finish even without the Receptionist.
 
 ## Managers and VIP specialists (BRYN-38)
 
 - Between waves, open any unlocked building and tap **Manažér a VIP**. Each role is a one-time purchase. Managers and specialists use no worker slots and leave worker prices unchanged. Older saves start with an empty `GameState.hiredRoles` list.
 - Each building has its own manager. Reception has the Receptionist, Restaurant the Chef, Beach Bar the Bartender, Pool the Lifeguard and Bungalows the Bellhop. Each costs 800 coins and multiplies service speed by 1.2 for all seats in that building, including when unstaffed or boosted.
-- Butler and Captain cost 1,000 coins each and belong to the whole resort. They have no wave effect. Future VIP requests can check ownership with `GameState.HasRole`. VIP requests are outside this story.
+- Butler and Captain cost 1,000 coins each and belong to the whole resort. They have no wave effect. VIP requests check ownership with `GameState.HasRole`.
 - Tune `managerCost`, `specialistCost` and `managerSpeedMultiplier` in `GameConfig`. In Play Mode use **F9** to test without saving, hire a manager, then tap **Späť** to compare service time. Press **P** to inspect the roster.
 - `StaffAllocationPanel` builds uGUI/TMP controls using the sprites already assigned to `BuildingUpgradePanel`. No prefab, scene, input-system or package changes are needed.
 

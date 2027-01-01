@@ -110,7 +110,7 @@ public sealed class VipVisitController : MonoBehaviour
         if (index < 0)
         {
             float duration = manager.Config != null ? manager.Config.vipRequestSeconds : 10f;
-            index = visit.StartNext(duration);
+            index = visit.StartNext(duration, manager.CurrentState);
             if (index < 0)
             {
                 StrollWhileWaiting();
@@ -120,26 +120,37 @@ public sealed class VipVisitController : MonoBehaviour
         }
 
         VipRequestProgress request = visit.requests[index];
-        if (!request.atDestination)
+        if (walkingTo != index)
         {
-            if (walkingTo == index) return;
             walkingTo = index;
             VipDestination destination = VipOffer.For(guest).requests[index].destination;
-            Vector3 stop = destination == VipDestination.Pier ? shore : island.VipStop(destination);
-            visitor.MoveTo(stop, () =>
+            var (stop, canEnter) = destination == VipDestination.Pier
+                ? (shore, false) : island.VipEntrance(destination);
+            if (!request.atDestination)
             {
-                request.atDestination = true;
-                visit.position = visitor.transform.position;
-            });
-            return;
+                visitor.MoveTo(stop, () => BeginService(request, canEnter));
+                return;
+            }
+
+            // Resume inside the building, including older visits saved beside the door.
+            visitor.transform.position = stop;
+            BeginService(request, canEnter);
         }
 
-        if (visit.AdvanceService(Time.deltaTime))
+        if (request.atDestination && visit.AdvanceService(Time.deltaTime))
         {
+            visitor.gameObject.SetActive(true);
             walkingTo = -1;
             idleSeconds = 4f;
             manager.SaveGame();
         }
+    }
+
+    private void BeginService(VipRequestProgress request, bool canEnter)
+    {
+        request.atDestination = true;
+        visit.position = visitor.transform.position;
+        visitor.gameObject.SetActive(!canEnter);
     }
 
     private void StrollWhileWaiting()
@@ -148,7 +159,8 @@ public sealed class VipVisitController : MonoBehaviour
         if (idleSeconds > 0) return;
         // A newly supplied request can replace this route immediately.
         idleSeconds = float.PositiveInfinity;
-        visitor.MoveTo(island.VipStop(Stroll[nextStop]), () => idleSeconds = 4f);
+        Vector3 entrance = island.VipEntrance(Stroll[nextStop]).position;
+        visitor.MoveTo(entrance + Vector3.down * 0.8f, () => idleSeconds = 4f);
         nextStop = (nextStop + 1) % Stroll.Length;
     }
 
