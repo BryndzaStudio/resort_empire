@@ -20,6 +20,40 @@ public class GameManager : MonoBehaviour
     private bool applicationPaused;
     public bool CanTransferStaff => !applicationPaused && Time.timeScale > 0f;
 
+    // BRYN-140/141: the resort limit counts both free and paid workers.
+    public int WorkerLimit
+    {
+        get
+        {
+            int slots = CurrentState.TotalWorkerSlots;
+            float ratio = config != null ? config.workerCapRatio : 0.8f;
+            return Mathf.Clamp(Mathf.FloorToInt(slots * ratio), 0, Mathf.Max(0, slots - 1));
+        }
+    }
+
+    public int NextWorkerCost => (config != null ? config.firstWorkerCost : 400)
+        + CurrentState.hiredWorkerCount * (config != null ? config.workerCostIncrease : 200);
+
+    public bool CanHireWorker(BuildingState target)
+    {
+        return CurrentState != null && CanTransferStaff && WaveManager.Instance != null &&
+            WaveManager.Instance.IsAwaitingWave && target != null && target.isActive &&
+            CurrentState.buildings.Contains(target) && CurrentState.WorkersAt(target) < target.workerSlots &&
+            CurrentState.workerCount < WorkerLimit && CurrentState.coins >= NextWorkerCost;
+    }
+
+    public bool TryHireWorker(BuildingState target, int quotedCost)
+    {
+        if (!CanHireWorker(target) || quotedCost != NextWorkerCost) return false;
+
+        CurrentState.coins -= quotedCost;
+        CurrentState.workerAssignments.Add(target.type);
+        CurrentState.hiredWorkerCount++;
+        CurrentState.workerCount++;
+        SaveGame();
+        return true;
+    }
+
     public bool TryTransferStaff(BuildingState source, BuildingState target)
     {
         if (CurrentState == null || !CurrentState.TryTransferWorker(source, target, !CanTransferStaff))

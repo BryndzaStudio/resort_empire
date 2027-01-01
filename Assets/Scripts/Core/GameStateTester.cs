@@ -92,7 +92,7 @@ public class GameStateTester : MonoBehaviour
             Debug.Log("Toggled pool and bungalows.");
         }
 
-        // Test a legal transfer without breaking the prototype's worker deficit.
+        // Test a legal transfer without hiring a worker.
         if (Input.GetKeyDown(KeyCode.W))
         {
             var state = GameManager.Instance.CurrentState;
@@ -141,7 +141,8 @@ public class GameStateTester : MonoBehaviour
                 $"Coins: {state.coins}, " +
                 $"Energy: {state.energy}, " +
                 $"Resort Value: {state.resortValue}, " +
-                $"Workers: {state.workerCount}, " +
+                $"Workers: {state.workerCount}/{GameManager.Instance.WorkerLimit}, " +
+                $"Paid hires: {state.hiredWorkerCount}, next cost: {GameManager.Instance.NextWorkerCost}, " +
                 $"Waves completed: {state.wavesCompleted}"
             );
 

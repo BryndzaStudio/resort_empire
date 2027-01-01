@@ -56,6 +56,7 @@ public class WaveManager : MonoBehaviour
 
     // Beží vlna? (od kliknutia na Start Wave po jej skončenie)
     public bool IsWaveRunning => state != WaveState.Idle;
+    public bool IsAwaitingWave => !IsWaveRunning && (resultScreen == null || !resultScreen.IsShown);
 
     // BRYN-52: hostia už nepribúdajú (všetci hostia vlny sú na ostrove).
     public bool ArrivalFinished => state == WaveState.WaitingForQueues;

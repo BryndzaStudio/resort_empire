@@ -52,6 +52,9 @@ public class BuildingUpgradePanel : MonoBehaviour
     private Button boostButton;
     private TMP_Text boostButtonText;
     private TMP_Text boostReasonText;
+    private Button hireButton;
+    private TMP_Text hireButtonText;
+    private TMP_Text hireStatusText;
     private Button staffButton;
     private TMP_Text staffButtonText;
 
@@ -160,6 +163,18 @@ public class BuildingUpgradePanel : MonoBehaviour
         upgradeButton.interactable = canUpgrade;
 
 
+        // Hiring and boosts use the same space in different wave phases.
+        bool betweenWaves = WaveManager.Instance != null && WaveManager.Instance.IsAwaitingWave;
+        boostButton.gameObject.SetActive(!betweenWaves);
+        boostReasonText.gameObject.SetActive(!betweenWaves);
+        hireStatusText.gameObject.SetActive(betweenWaves);
+        if (betweenWaves)
+        {
+            RefreshHiring(GameManager.Instance, workers);
+            return;
+        }
+        hireButton.gameObject.SetActive(false);
+
         // BRYN-72: Update the boost button and its availability.
         bool canBoost = selectedView != null
             && selectedView.CanActivateBoost;
@@ -199,6 +214,57 @@ public class BuildingUpgradePanel : MonoBehaviour
             }
         }
 
+    }
+
+    private void RefreshHiring(GameManager manager, int workers)
+    {
+        GameState state = manager.CurrentState;
+        int limit = manager.WorkerLimit;
+        bool atLimit = state.workerCount >= limit;
+        hireButton.gameObject.SetActive(!atLimit);
+        hireStatusText.rectTransform.anchorMin = new Vector2(0.10f, atLimit ? 0.22f : 0.34f);
+        if (atLimit)
+        {
+            string hint = state.buildings.Exists(b => b.isActive && b.level < 5)
+                ? "\nVylepši budovy pre viac miest." : "";
+            hireStatusText.text = $"Limit personálu v rezorte: {state.workerCount}/{limit}{hint}";
+            hireStatusText.color = TextColor;
+            return;
+        }
+
+        int price = manager.NextWorkerCost;
+        hireButtonText.text = $"Najať za {TopBarHud.Format(price)} mincí";
+        hireButton.interactable = manager.CanHireWorker(building);
+        hireStatusText.color = hireButton.interactable ? TextColor : WarningColor;
+        if (!manager.CanTransferStaff)
+            hireStatusText.text = "Počas pauzy sa nedá najímať.";
+        else if (workers >= building.workerSlots)
+            hireStatusText.text = "Budova nemá voľné pracovné miesto.";
+        else if (state.coins < price)
+            hireStatusText.text = $"Chýba {TopBarHud.Format(price - state.coins)} mincí.";
+        else
+            hireStatusText.text = $"Personál v rezorte: {state.workerCount}/{limit}";
+    }
+
+    private void Hire()
+    {
+        GameManager manager = GameManager.Instance;
+        if (manager == null || !manager.CanHireWorker(building)) return;
+
+        GameState state = manager.CurrentState;
+        BuildingState target = building;
+        int price = manager.NextWorkerCost;
+        PurchaseConfirmationPanel.Show(
+            $"Najať pracovníka do budovy {WaveRating.DisplayName(target.type)}?",
+            price, "mincí",
+            () =>
+            {
+                if (manager == null || manager.CurrentState != state || building != target ||
+                    !manager.TryHireWorker(target, price)) return false;
+
+                Refresh();
+                return true;
+            });
     }
 
     // Upgrade je možný len ak budova nie je na maximálnom leveli, nebeží vlna a je dosť mincí.
@@ -429,6 +495,17 @@ public class BuildingUpgradePanel : MonoBehaviour
         );
 
         boostButtonText.fontStyle = FontStyles.Bold;
+
+        hireStatusText = NewText("HireStatus", panel.transform, 24f, TextColor,
+            new Vector2(0.10f, 0.34f), new Vector2(0.90f, 0.41f));
+        Image hireImage = NewImage("HireButton", panel.transform, buttonSprite,
+            new Color(0.3f, 0.7f, 0.2f), new Vector2(0.18f, 0.22f), new Vector2(0.82f, 0.33f));
+        hireButton = hireImage.gameObject.AddComponent<Button>();
+        hireButton.targetGraphic = hireImage;
+        hireButton.onClick.AddListener(Hire);
+        hireButtonText = NewText("Label", hireImage.transform, 32f, Color.white,
+            new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f));
+        hireButtonText.fontStyle = FontStyles.Bold;
 
         Image staffImage = NewImage("StaffButton", panel.transform, buttonSprite,
             new Color(0.2f, 0.6f, 0.5f), new Vector2(0.18f, 0.07f), new Vector2(0.82f, 0.18f));

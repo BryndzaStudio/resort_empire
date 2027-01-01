@@ -28,7 +28,7 @@ These controls work while the game is running in Unity Play mode, provided the `
 | 1 / 2 / 3 | Preview the small boat, passenger boat or yacht at the pier between waves |
 | T | Play or restart the selected boat's arrival, disembarkation and departure |
 | 0 | End the boat preview and restore Start Wave |
-| P   | Print the current game state in the Unity Console |
+| P   | Print the game state, worker count and limit, paid hires and next hire price in the Unity Console |
 
 Click inside the Game view before using the controls.
 
@@ -46,7 +46,7 @@ Click inside the Game view before using the controls.
 - A new game has two available workers, stored as `workerCount` (BRYN-12).
 - These defaults are created with each new `GameState`; separate games do not share building instances.
 - Loading an older save that only contains coins, energy and resort value adds the starting buildings and workers while retaining those resource values. The next save includes the new fields.
-- Saved building levels and active flags are retained. BRYN-35 normalizes the worker count to unlocked buildings minus one (minimum zero), including legacy saves with zero or excess workers.
+- Saved building levels and active flags are retained. The base staff count is unlocked buildings minus one (minimum zero). Paid hires are added separately. Legacy saves start with zero paid hires.
 - Workers are anonymous assignments to buildings. Named worker characters are outside prototype scope.
 
 ## Top bar HUD (BRYN-14)
@@ -208,9 +208,16 @@ Click inside the Game view before using the controls.
 - Tap an unlocked building and choose **Presunúť personál**. Empty buildings receive workers and full ones send them. For a partially staffed building, choose **Presunúť sem** to receive or **Presunúť odtiaľto** to send. Pick another building to move one worker. Locked buildings are excluded and full destinations are disabled.
 - Transfers are immediate and free, before or during a wave. `GameManager.TryTransferStaff` checks application pause and `Time.timeScale` before changing anything. The controls are disabled while paused; no new pause screen is introduced.
 - `GameState.workerAssignments` stores one building ID per worker. Repeated IDs represent multiple workers at the same building. `WorkersAt` counts them and `IsStaffed` checks whether at least one is present. Assignments carry over between waves.
-- New games assign two workers to Restaurant and BeachBar, leaving Reception empty. Unlocking Pool or Bungalows adds its worker on that building and keeps the previous empty building empty. There are always two/three/four workers for three/four/five unlocked buildings.
+- New games assign two workers to Restaurant and BeachBar, leaving Reception empty. Unlocking Pool or Bungalows adds a free worker to that building and preserves previous assignments.
 - Loading keeps assignments up to each building's slot limit and redistributes excess workers. The same check runs when the debug controls lower a building's level.
 - The default speed is 0.33× with no workers and 1× with one. Each additional worker adds half the previous speed gain (`GameConfig.additionalWorkerGainRatio`). A 10-second service takes about 30.3, 10.0, 7.5 or 6.7 seconds with zero to three workers. Boosts halve these durations. Every occupied guest seat uses `BuildingView.ServiceSeconds` each frame, so transfers preserve progress.
+
+## Worker hiring (BRYN-140, BRYN-141)
+
+- Between waves, open an unlocked building with a free worker slot. **Najať** shows the price before confirmation. Confirming spends coins and assigns one worker there. During waves the same space shows the boost action.
+- The first hire costs 400 coins. Each paid hire raises the next price by 200 across the resort. Transfers and building unlocks leave the price unchanged. Saves store `hiredWorkerCount` and assignments.
+- Hiring stops at 80% of all unlocked worker slots, rounded down, counting free staff too. Tune `firstWorkerCost`, `workerCostIncrease` and `workerCapRatio` in `GameConfig`. At least one slot stays free.
+- Regular upgrades currently end at level 3, where free staff already reach the limit. In Play Mode press **F9** for 15 slots and a hiring limit of 12. Confirm a hire and check that the next offer rises to 600. Press **P** to inspect the roster. F9 disables saving for that session.
 - `StaffAllocationPanel` builds uGUI/TMP controls using the sprites already assigned to `BuildingUpgradePanel`. No prefab, scene, input-system or package changes are needed.
 
 ## Sudden rush (BRYN-56, BRYN-57)

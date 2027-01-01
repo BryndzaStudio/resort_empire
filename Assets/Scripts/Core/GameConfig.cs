@@ -11,6 +11,11 @@ public class GameConfig : ScriptableObject
     [Min(0)] public int startingCoins = 1000;
     [Min(0)] public int startingEnergy = 100;
 
+    [Header("Worker hiring")]
+    [Min(1)] public int firstWorkerCost = 400;
+    [Min(1)] public int workerCostIncrease = 200;
+    [Range(0f, 1f)] public float workerCapRatio = 0.8f;
+
     [Header("Staff service speed")]
     [Tooltip("Service speed without a worker, relative to one worker.")]
     [Range(0.01f, 0.99f)] public float unstaffedUtilization = 0.33f;
