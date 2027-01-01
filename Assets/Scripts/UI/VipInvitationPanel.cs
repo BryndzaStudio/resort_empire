@@ -255,7 +255,8 @@ public sealed class VipInvitationPanel
     {
         GameManager manager = GameManager.Instance;
         if (manager == null || manager.IsPaused || !overlay.activeInHierarchy ||
-            manager.CurrentState?.vip != invitation || !invitation.Respond(guest, choice)) return;
+            manager.CurrentState?.vip != invitation ||
+            !invitation.Respond(guest, choice, manager.CurrentState.reputationXp, manager.Config)) return;
         overlay.SetActive(false);
         manager.SaveGame();
         Refresh(invitation, WaveManager.Instance);

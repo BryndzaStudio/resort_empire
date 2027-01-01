@@ -29,6 +29,11 @@ MonoBehaviour:
   reputationXpFor3Stars: 50
   reputationXpFor4Stars: 75
   reputationXpFor5Stars: 100
+  poolUnlockXp: 100
+  bungalowsUnlockXp: 300
+  weddingCoupleUnlockXp: 200
+  investorUnlockXp: 500
+  influencerUnlockXp: 750
   satisfiedWaitSeconds: 8
   unhappyWaitSeconds: 40
   minSatisfactionFor2Stars: 20

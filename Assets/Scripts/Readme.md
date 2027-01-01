@@ -22,7 +22,8 @@ These controls work while the game is running in Unity Play mode, provided the `
 | W   | Transfer one worker to another building with a free worker slot |
 | F8  | Enable upgrade testing, unlock all buildings and disable saving until Play Mode ends |
 | F9  | Enable the same test mode and set all buildings to level 5 |
-| V   | After F8 or F9, cycle to the next VIP invitation, including after accepting a visit |
+| X   | After F8 or F9, add 50 XP for testing reputation unlocks |
+| V   | After F8 or F9, cycle to the next unlocked VIP invitation, including after accepting a visit |
 | M   | After F8 or F9, add 10 test materials for VIP requests |
 | L   | Cycle building levels through 1–3, or 1–5 in upgrade test mode |
 | F   | Toggle between normal speed and 10× speed |
@@ -124,12 +125,13 @@ Click inside the Game view before using the controls.
 - Test v Unity medzi vlnami začni klávesom **F8**, ktorý vypne ukladanie a odomkne budovy. Stlač **B**, aby sa bazén a bungalovy vrátili na staveniská. Cez **P** skontroluj počet dokončených vĺn a cez **N** ho podľa potreby zvýš aspoň na 3. Tieto kroky nemajú zmeniť hodnotu rezortu.
 - Zruš kúpu bazéna a skontroluj, že mince aj hodnota zostali rovnaké. Potom kúpu potvrď. Pri počiatočnej hodnote 5 000 a bazéne na LV1 má horný panel po kúpe ukázať 5 500, po vylepšení na LV2 potom 6 250 a na LV3 potom 7 250.
 
-## Odomknutie budov (BRYN-26, BRYN-27)
+## Odomknutie budov (BRYN-26, BRYN-27, BRYN-82)
 
-- Pool a Bungalows sú na začiatku stavenisko (`isActive = false`). Míľnik je počet dokončených vĺn: `GameState.wavesCompleted` (ukladá sa do `resort_save.json`, starý save ho má 0).
-- Vlny aj ceny sú na jednom mieste, v `BuildingState.Unlocks`: Pool po 3. vlne za 500 mincí, Bungalows po 6. vlne za 1 000 mincí (ceny sú dočasné). Čítajú sa cez `BuildingState.UnlockWave(type)` a `UnlockCost(type)`, ktoré vrátia `-1` pre budovy, ktoré sa neodomykajú.
+- Bazén a bungalovy začínajú ako staveniská. Kúpa sa sprístupní po dosiahnutí potrebnej reputácie alebo počtu dokončených vĺn. Stačí splniť jednu podmienku.
+- Bazén stojí 500 mincí a vyžaduje 100 XP alebo 3 dokončené vlny. Bungalovy stoja 1 000 mincí a vyžadujú 300 XP alebo 6 dokončených vĺn. XP sa pri kúpe neodpočítavajú.
+- Hranice reputácie nastavíš v `Assets/Config/GameConfig.asset` cez `poolUnlockXp` a `bungalowsUnlockXp`. Počty vĺn a ceny sú v `BuildingState.Unlocks`.
 - `WaveProgressTracker` sa vytvorí sám pri štarte hry (`RuntimeInitializeOnLoadMethod`, `DontDestroyOnLoad`), do scény ho netreba dávať. Pri `WaveEvents.WaveFinished` zvýši `wavesCompleted` a hru uloží až o jeden frame neskôr, aby zápis súboru nezdržal obrazovku s výsledkom (BRYN-93). `WaveManager` sa nemení.
-- Ťuknutie na stavenisko otvorí `BuildingUnlockPanel` (vytvorí sa sám pri prvom použití, UI v kóde, sortingOrder 150: nad upgrade panelom 100, pod Nastaveniami 200). Pred míľnikom ukáže `Odomkne sa po N. vlne (dokončené X/N)`. Po míľniku je tlačidlo `Odomknúť` s cenou; nejde, keď beží vlna alebo je málo mincí (s dôvodom).
+- Ťuknutie na stavenisko otvorí `BuildingUnlockPanel`. Panel ukazuje postup v XP aj dokončených vlnách. Po splnení jednej podmienky sa zobrazí tlačidlo **Odomknúť** s cenou. Počas vlny alebo pri nedostatku mincí je tlačidlo neaktívne a panel vysvetlí dôvod.
 - Odomknutie odpočíta mince, nastaví `isActive = true` a uloží hru. Budovu zobrazí `BuildingView` sám. Sprity panelu sa preberajú z `BuildingUpgradePanel.Instance` (4 verejné gettery), bez neho sa použijú farby.
 - Odomknuté budovy zatiaľ nemajú potreby hostí (mimo tohto tasku).
 - Testovanie: kláves `N` pridá dokončenú vlnu (pozri Debug controls).
@@ -227,13 +229,14 @@ Click inside the Game view before using the controls.
 - Hiring stops at 80% of all unlocked worker slots, rounded down, counting free staff too. Tune `firstWorkerCost`, `workerCostIncrease` and `workerCapRatio` in `GameConfig`. At least one slot stays free.
 - Regular upgrades currently end at level 3, where free staff already reach the limit. In Play Mode press **F9** for 15 slots and a hiring limit of 12. Confirm a hire and check that the next offer rises to 600. Press **P** to inspect the roster. F9 disables saving for that session.
 
-## VIP invitations (BRYN-143)
+## VIP invitations (BRYN-82, BRYN-143)
 
 - Open **VIP pozvánka** below **Stav rezortu** before or during a wave. The wave keeps running while the preview is open. The result screen takes priority when the wave ends.
 - **Prijať** reserves a place on the next wave boat. Accept before starting a wave to bring the VIP with that wave. Accept during a wave to bring the VIP with the following one. **VIP • ďalšia vlna** opens the board while waiting, **VIP prichádza** during arrival and **VIP návšteva** once ashore.
 - **Neskôr** keeps the offer available across waves. **Odmietnuť** hides it until the wave ends. Declined and unanswered offers rotate to the next guest on wave completion. No choice changes resources, ratings or regular guest counts.
-- New games and older saves start with the Travel Blogger, followed by the Wedding Couple, Investor and Influencer. `Assets/Scripts/Core/VipOffer.cs` defines each guest's destinations, staff and material costs for both the preview and board.
-- To review all four offers without changing your save, enter Play Mode, press **F8**, then use **V** to cycle guests and **P** to inspect the saved decision in memory.
+- The Travel Blogger is always available. The Wedding Couple joins the rotation at 200 XP, the Investor at 500 XP and the Influencer at 750 XP. Change the thresholds in `GameConfig`. The rotation uses XP earned in the wave that just ended and skips locked guests. Accepting a VIP costs no XP.
+- Loading a save preserves accepted visits and their requests even below the threshold. A locked pending or deferred offer is replaced by the Travel Blogger. `Assets/Scripts/Core/VipOffer.cs` defines each guest's destinations, staff and material costs for both the preview and board.
+- In Play Mode press **F8** to disable saving, then **X** to add 50 XP per press. Use **V** to cycle unlocked guests and **P** to inspect the current offer and XP.
 
 ## VIP request board (BRYN-147)
 

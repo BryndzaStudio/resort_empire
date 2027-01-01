@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // BRYN-26, BRYN-27: Panel na odomknutie budovy (Pool, Bungalows). Otvorí sa ťuknutím na stavenisko (BuildingView).
-// Pred míľnikom ukáže, po ktorej vlne sa budova odomkne; po ňom tlačidlo "Odomknúť" s cenou.
+// BRYN-82: Na sprístupnenie kúpy stačí reputácia alebo počet dokončených vĺn.
 // Odomknutie odpočíta mince, nastaví isActive = true a uloží hru. Budovu zobrazí BuildingView sám.
 // Panel sa vytvorí sám pri prvom použití (do scény ani do prefabov sa nič nepridáva), UI sa vytvára v kóde.
 public class BuildingUnlockPanel : MonoBehaviour
@@ -75,6 +75,14 @@ public class BuildingUnlockPanel : MonoBehaviour
         }
     }
 
+    private bool MilestoneReached(GameState state, out int requiredXp, out int requiredWaves)
+    {
+        requiredXp = BuildingState.UnlockXp(building.type, GameManager.Instance.Config);
+        requiredWaves = BuildingState.UnlockWave(building.type);
+        return (requiredXp >= 0 && state.reputationXp >= requiredXp) ||
+               (requiredWaves >= 0 && state.wavesCompleted >= requiredWaves);
+    }
+
     private void Refresh()
     {
         GameState state = GameManager.Instance != null ? GameManager.Instance.CurrentState : null;
@@ -84,21 +92,23 @@ public class BuildingUnlockPanel : MonoBehaviour
             return;
         }
 
-        int requiredWaves = BuildingState.UnlockWave(building.type);
+        bool reached = MilestoneReached(state, out int requiredXp, out int requiredWaves);
         int cost = BuildingState.UnlockCost(building.type);
-        bool reached = state.wavesCompleted >= requiredWaves;
 
         titleText.text = DisplayName(building.type);
         unlockButton.gameObject.SetActive(reached);
 
         if (!reached)
         {
-            infoText.text = $"Odomkne sa po {requiredWaves}. vlne (dokončené {state.wavesCompleted}/{requiredWaves})";
+            infoText.text = $"Reputácia: {TopBarHud.Format(state.reputationXp)} / {TopBarHud.Format(requiredXp)} XP\n" +
+                            $"alebo\nDokončené vlny: {state.wavesCompleted} / {requiredWaves}";
             reasonText.text = "";
             return;
         }
 
-        infoText.text = $"Dosiahnutý míľnik: {requiredWaves}. vlna";
+        infoText.text = state.reputationXp >= requiredXp
+            ? $"Dosiahnutá reputácia\n{TopBarHud.Format(state.reputationXp)} XP\nPri kúpe ti XP zostanú."
+            : $"Dosiahnutý míľnik: {requiredWaves}. vlna";
         buttonText.text = "Odomknúť";
         costText.text = TopBarHud.Format(cost);
         coinImage.gameObject.SetActive(coinImage.sprite != null);
@@ -119,8 +129,7 @@ public class BuildingUnlockPanel : MonoBehaviour
         }
 
         int cost = BuildingState.UnlockCost(building.type);
-        int requiredWaves = BuildingState.UnlockWave(building.type);
-        if (cost < 0 || state.wavesCompleted < requiredWaves)
+        if (cost < 0 || !MilestoneReached(state, out _, out _))
         {
             return false;
         }
