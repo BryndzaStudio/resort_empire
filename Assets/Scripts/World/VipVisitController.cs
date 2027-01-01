@@ -70,19 +70,38 @@ public sealed class VipVisitController : MonoBehaviour
         visitor.name = "VIP " + guest;
         Sprite sprite = boat.VipPortrait(VipOffer.For(guest).portraitIndex);
         visitor.SetupVip(sprite, path, speed);
+        AddVipBadge(sprite != null ? sprite.bounds.max.y : 5f);
+    }
 
+    private void AddVipBadge(float headHeight)
+    {
         var label = new GameObject("VIP").AddComponent<TextMeshPro>();
         label.transform.SetParent(visitor.transform, false);
-        float height = sprite != null ? sprite.bounds.max.y : 5f;
-        label.transform.localPosition = Vector3.up * (height + 1.6f);
+        label.transform.localPosition = Vector3.up * (headHeight + 3.2f);
         label.alignment = TextAlignmentOptions.Center;
         label.fontStyle = FontStyles.Bold;
-        label.fontSize = 28;
-        label.color = new Color32(255, 219, 70, 255);
-        label.outlineColor = new Color32(59, 33, 5, 255);
-        label.outlineWidth = 0.32f;
+        label.fontSize = 39;
+        label.color = new Color32(255, 245, 196, 255);
+        label.raycastTarget = false;
         label.sortingOrder = 3000;
         label.text = "VIP";
+        label.ForceMeshUpdate();
+
+        Vector2 size = (Vector2)label.textBounds.size + new Vector2(3.2f, 1.4f);
+        AddLayer("Gold rim", size + Vector2.one * 0.8f, new Color32(255, 195, 53, 255), -2);
+        AddLayer("Background", size, new Color32(9, 49, 61, 255), -1);
+
+        void AddLayer(string name, Vector2 dimensions, Color color, int orderOffset)
+        {
+            var layer = new GameObject(name).AddComponent<SpriteRenderer>();
+            layer.transform.SetParent(label.transform, false);
+            layer.sprite = StaffChangeIndicator.GetPillSprite();
+            layer.color = color;
+            layer.sortingOrder = label.sortingOrder + orderOffset;
+            layer.transform.localPosition = label.textBounds.center;
+            Vector2 bounds = layer.sprite.bounds.size;
+            layer.transform.localScale = new Vector3(dimensions.x / bounds.x, dimensions.y / bounds.y, 1f);
+        }
     }
 
     private void UpdateRequests(GameManager manager)
