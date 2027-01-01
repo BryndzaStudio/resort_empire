@@ -41,6 +41,7 @@ public class WaveProgressTracker : MonoBehaviour
         }
 
         manager.CurrentState.wavesCompleted++;
+        manager.CurrentState.vip.OnWaveCompleted();
         saveAtFrame = Time.frameCount + 1;
     }
 

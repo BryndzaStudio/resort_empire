@@ -33,6 +33,13 @@ public class TopBarHud : MonoBehaviour
     private bool lastForecastVisible;
     private int lastForecastGuests = -1;
 
+    private VipInvitationPanel vipPanel;
+
+    private void Start()
+    {
+        vipPanel = new VipInvitationPanel(transform, FindAnyObjectByType<BoatController>());
+    }
+
     private void Update()
     {
         // The forecast depends on WaveManager only, not on GameState.
@@ -46,6 +53,7 @@ public class TopBarHud : MonoBehaviour
         }
 
         GameState state = manager.CurrentState;
+        vipPanel.Refresh(state.vip, WaveManager.Instance);
 
         if (!hasShown || state.coins != lastCoins)
         {

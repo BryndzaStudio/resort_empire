@@ -10,6 +10,8 @@ public class BoatController : MonoBehaviour
     [SerializeField] private GuestController guestPrefab;
     [SerializeField] private Sprite[] guestSprites;
     [SerializeField] private Sprite[] vipSprites;
+    public Sprite VipPortrait(int index) =>
+        vipSprites != null && index >= 0 && index < vipSprites.Length ? vipSprites[index] : null;
     [Range(1, 3)][SerializeField] private int arrivingGuests = 2;   // koľko hostí vystúpi z lode (mimo vlny; počas vlny určuje WaveManager)
     [Range(1, 3)][SerializeField] private int departingGuests = 2;  // decorative guests in non-wave mode only
     [SerializeField] private float guestInterval = 0.8f;   // odstup medzi hosťami (s)
