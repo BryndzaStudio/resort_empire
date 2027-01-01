@@ -1,8 +1,7 @@
 
 using UnityEngine;
 
-// BRYN-69: Calculates wave ratings and coin rewards.
-// Does not modify the player's coin balance.
+// BRYN-69/122: Calculates rewards without changing the saved game state.
 public static class WaveRewardCalculator
 {
     private const int CoinsPerGuest = 10;
@@ -17,6 +16,20 @@ public static class WaveRewardCalculator
         2.0f  // 5 stars
     };
 
+
+    public static int CalculateResortValue(int stars, GameConfig config)
+    {
+        int gain = Mathf.Clamp(stars, 0, 5) switch
+        {
+            1 => config?.resortValueFor1Star ?? 50,
+            2 => config?.resortValueFor2Stars ?? 100,
+            3 => config?.resortValueFor3Stars ?? 200,
+            4 => config?.resortValueFor4Stars ?? 350,
+            5 => config?.resortValueFor5Stars ?? 500,
+            _ => 0
+        };
+        return Mathf.Max(0, gain);
+    }
 
     public static int CalculateCoins(int servedGuests, int rating)
     {

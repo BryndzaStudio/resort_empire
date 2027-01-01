@@ -18,6 +18,13 @@ public class GameConfig : ScriptableObject
     [Min(0)] public int upgradeToLevel4Value = 1500;
     [Min(0)] public int upgradeToLevel5Value = 2000;
 
+    [Header("Hodnota rezortu po vlne (BRYN-122)")]
+    [Min(0)] public int resortValueFor1Star = 50;
+    [Min(0)] public int resortValueFor2Stars = 100;
+    [Min(0)] public int resortValueFor3Stars = 200;
+    [Min(0)] public int resortValueFor4Stars = 350;
+    [Min(0)] public int resortValueFor5Stars = 500;
+
     [Header("VIP requests")]
     [Min(0.1f)] public float vipRequestSeconds = 10f;
 

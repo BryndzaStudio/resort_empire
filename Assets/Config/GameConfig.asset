@@ -19,6 +19,11 @@ MonoBehaviour:
   upgradeToLevel3Value: 1000
   upgradeToLevel4Value: 1500
   upgradeToLevel5Value: 2000
+  resortValueFor1Star: 50
+  resortValueFor2Stars: 100
+  resortValueFor3Stars: 200
+  resortValueFor4Stars: 350
+  resortValueFor5Stars: 500
   satisfiedWaitSeconds: 8
   unhappyWaitSeconds: 40
   minSatisfactionFor2Stars: 20
