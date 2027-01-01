@@ -118,6 +118,12 @@ Click inside the Game view before using the controls.
 
 - `BuildingUpgradePanel` zobrazuje level, kapacitu pre hostí, obsadené pracovné miesta z celkového počtu (napr. 2/3) a aktuálny čas obsluhy jedného hosťa v sekundách. Čas zahŕňa aj aktívny boost.
 
+## Hodnota rezortu pri kúpe a vylepšení (BRYN-121)
+
+- Po potvrdení kúpy alebo vylepšenia sa k hodnote rezortu pripočíta suma z `Assets/Config/GameConfig.asset` zo sekcie **Resort value gains**. Kúpa pridá 500, vylepšenia na LV2 až LV5 postupne pridajú 750, 1 000, 1 500 a 2 000. LV4 a LV5 sú dostupné v testovacom režime.
+- Test v Unity medzi vlnami začni klávesom **F8**, ktorý vypne ukladanie a odomkne budovy. Stlač **B**, aby sa bazén a bungalovy vrátili na staveniská. Cez **P** skontroluj počet dokončených vĺn a cez **N** ho podľa potreby zvýš aspoň na 3. Tieto kroky nemajú zmeniť hodnotu rezortu.
+- Zruš kúpu bazéna a skontroluj, že mince aj hodnota zostali rovnaké. Potom kúpu potvrď. Pri počiatočnej hodnote 5 000 a bazéne na LV1 má horný panel po kúpe ukázať 5 500, po vylepšení na LV2 potom 6 250 a na LV3 potom 7 250.
+
 ## Odomknutie budov (BRYN-26, BRYN-27)
 
 - Pool a Bungalows sú na začiatku stavenisko (`isActive = false`). Míľnik je počet dokončených vĺn: `GameState.wavesCompleted` (ukladá sa do `resort_save.json`, starý save ho má 0).

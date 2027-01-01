@@ -17,6 +17,22 @@ public class GameManager : MonoBehaviour
     private const int DefaultStartingEnergy = 100;
 
     public GameState CurrentState { get; private set; }
+
+    // BRYN-121: level 1 is the initial purchase. Only confirmed purchases call this.
+    public void AddBuildingValue(int purchasedLevel)
+    {
+        int gain = purchasedLevel switch
+        {
+            1 => config?.buildingPurchaseValue ?? 500,
+            2 => config?.upgradeToLevel2Value ?? 750,
+            3 => config?.upgradeToLevel3Value ?? 1000,
+            4 => config?.upgradeToLevel4Value ?? 1500,
+            5 => config?.upgradeToLevel5Value ?? 2000,
+            _ => 0
+        };
+        CurrentState.resortValue += Mathf.Max(0, gain);
+    }
+
     private bool applicationPaused;
     public bool CanTransferStaff => !applicationPaused && Time.timeScale > 0f;
     public bool CanHireStaff => CurrentState != null && CanTransferStaff &&
