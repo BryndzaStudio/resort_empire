@@ -28,7 +28,7 @@ public class ResultScreen : MonoBehaviour
     [SerializeField] private Sprite starEmptySprite;
 
     // Rozloženie panelu (referenčné rozlíšenie 1920x1080).
-    private static readonly Vector2 PanelSize = new Vector2(1100f, 860f);
+    private static readonly Vector2 PanelSize = new Vector2(1100f, 920f);
     private const float StarSize = 90f;
     private const float StarSpacing = 105f;
     private static readonly Color StarFullColor = new Color(1f, 0.78f, 0.15f, 1f);
@@ -52,6 +52,7 @@ public class ResultScreen : MonoBehaviour
     private TextMeshProUGUI titleText;
     private TextMeshProUGUI satisfactionText;
     private TextMeshProUGUI detailsText;
+    private TextMeshProUGUI resortValueText;
     private TextMeshProUGUI goodText;
     private TextMeshProUGUI badText;
     private TextMeshProUGUI suggestionText; // BRYN-55
@@ -104,6 +105,9 @@ public class ResultScreen : MonoBehaviour
             $"Energia: {result.energyEarned:+0;-0;0}    " +
             $"Trvanie: {Mathf.RoundToInt(result.durationSeconds)} s";
 
+        // BRYN-123: use the credited values, even if the configuration changes.
+        resortValueText.text = $"Hodnota rezortu: {TopBarHud.Format(result.resortValueTotal)}" +
+                               $"  (+{TopBarHud.Format(result.resortValueEarned)})";
 
         // BRYN-83/84: budovy bez bottlenecku a s bottleneckom.
         goodText.text = BuildingList(result, false);
@@ -206,14 +210,14 @@ public class ResultScreen : MonoBehaviour
         ApplyLook(panelImage, panelSprite, PanelColor);
 
         titleText = CreateText("Title", panel.transform, 64f, FontStyles.Bold);
-        Place(titleText.rectTransform, new Vector2(0f, 350f), new Vector2(1000f, 90f));
+        Place(titleText.rectTransform, new Vector2(0f, 385f), new Vector2(1000f, 90f));
 
         // BRYN-80: 5 hviezdičiek v rade.
         for (int i = 0; i < starImages.Length; i++)
         {
             GameObject star = CreateUiObject("Star" + (i + 1), panel.transform);
             float x = (i - (starImages.Length - 1) / 2f) * StarSpacing;
-            Place(star.GetComponent<RectTransform>(), new Vector2(x, 255f), new Vector2(StarSize, StarSize));
+            Place(star.GetComponent<RectTransform>(), new Vector2(x, 290f), new Vector2(StarSize, StarSize));
             starImages[i] = star.AddComponent<Image>();
             starImages[i].preserveAspect = true;
             starImages[i].raycastTarget = false;
@@ -223,10 +227,17 @@ public class ResultScreen : MonoBehaviour
         satisfactionText.enableAutoSizing = true;
         satisfactionText.fontSizeMin = 26f;
         satisfactionText.fontSizeMax = 42f;
-        Place(satisfactionText.rectTransform, new Vector2(0f, 170f), new Vector2(1000f, 60f));
+        Place(satisfactionText.rectTransform, new Vector2(0f, 205f), new Vector2(1000f, 60f));
 
         detailsText = CreateText("Details", panel.transform, 32f, FontStyles.Normal);
-        Place(detailsText.rectTransform, new Vector2(0f, 115f), new Vector2(1000f, 50f));
+        Place(detailsText.rectTransform, new Vector2(0f, 150f), new Vector2(1000f, 50f));
+
+        resortValueText = CreateText("ResortValue", panel.transform, 36f, FontStyles.Bold);
+        resortValueText.color = GoodColor;
+        resortValueText.enableAutoSizing = true;
+        resortValueText.fontSizeMin = 24f;
+        resortValueText.fontSizeMax = 36f;
+        Place(resortValueText.rectTransform, new Vector2(0f, 100f), new Vector2(1000f, 48f));
 
         // BRYN-83/84: dva stĺpce.
         BuildSection(panel.transform, "Čo vyšlo", GoodColor, -255f, out goodText);
