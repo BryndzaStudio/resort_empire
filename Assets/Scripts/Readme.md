@@ -19,7 +19,11 @@ These controls work while the game is running in Unity Play mode, provided the `
 | E   | Remove 10 energy                                  |
 | S   | Save the current game state                       |
 | N   | Add one completed wave (temporary, BRYN-26)       |
-| W   | Transfer one worker to the empty unlocked building |
+| W   | Transfer one worker to another building with a free worker slot |
+| F8  | Enable upgrade testing, unlock all buildings and disable saving until Play Mode ends |
+| F9  | Enable the same test mode and set all buildings to level 5 |
+| L   | Cycle building levels through 1–3, or 1–5 in upgrade test mode |
+| F   | Toggle between normal speed and 10× speed |
 | R   | Trigger a Sudden rush now in the running wave (BRYN-56/57) |
 | 1 / 2 / 3 | Preview the small boat, passenger boat or yacht at the pier between waves |
 | T | Play or restart the selected boat's arrival, disembarkation and departure |
@@ -108,9 +112,9 @@ Click inside the Game view before using the controls.
 - `BoatController` waits only for guests to finish the pier journey, so building queues do not hold the boat at the dock. Assignment happens before the arrival event, including for the final guest of a wave.
 - Destroying a guest releases its reservation or removes it from the queue without counting it as served. Disabling `GuestManager` clears its own visits and reservations.
 
-## Building info panel (BRYN-112)
+## Building info panel (BRYN-112, BRYN-139)
 
-- `BuildingUpgradePanel` po ťuknutí na budovu ukazuje jej level, kapacitu a personál ("obsluhovaná" / "bez obsluhy" podľa `GameState.IsStaffed`), aj na maximálnom leveli.
+- `BuildingUpgradePanel` zobrazuje level, kapacitu pre hostí, obsadené pracovné miesta z celkového počtu (napr. 2/3) a aktuálny čas obsluhy jedného hosťa v sekundách. Čas zahŕňa aj aktívny boost.
 
 ## Odomknutie budov (BRYN-26, BRYN-27)
 
@@ -193,19 +197,20 @@ Click inside the Game view before using the controls.
 
 ## Current limitations
 
-- Workers have one slot per unlocked building; named staff and multiple slots are outside prototype scope.
+- Regular upgrades currently stop at level 3. Use F8 or F9 in the Unity Editor for levels 4–5. Hiring is separate from transfers.
 - Service duration is configurable per building and responds to staffing and boosts. Levels increase capacity, not service speed.
 - Full wave/guest save-and-resume remains separate work. Persisting worker assignments does not resume an interrupted wave.
 - Save-file corruption handling and validation still need to be implemented.
 
-## Staff transfers (BRYN-33, BRYN-34, BRYN-35, BRYN-36, BRYN-39)
+## Staff transfers and service (BRYN-33, BRYN-34, BRYN-35, BRYN-36, BRYN-39, BRYN-139, BRYN-142)
 
-- Tap an unlocked building, then **Presunúť personál**. For a staffed building, choose an empty destination; for an empty building, choose a staffed source. Locked buildings are excluded, occupied destinations are disabled, and successful transfers close the panel so the existing staff-change indicators are visible.
+- `BuildingState.workerSlots` gives one worker slot at levels 1–3, two at level 4 and three at level 5. Guest capacity is independent.
+- Tap an unlocked building and choose **Presunúť personál**. Empty buildings receive workers and full ones send them. For a partially staffed building, choose **Presunúť sem** to receive or **Presunúť odtiaľto** to send. Pick another building to move one worker. Locked buildings are excluded and full destinations are disabled.
 - Transfers are immediate and free, before or during a wave. `GameManager.TryTransferStaff` checks application pause and `Time.timeScale` before changing anything. The controls are disabled while paused; no new pause screen is introduced.
-- `GameState.workerAssignments` stores building type IDs, one worker per assigned building. `IsStaffed` drives both the existing badges and service speed. No wave event resets assignments.
+- `GameState.workerAssignments` stores one building ID per worker. Repeated IDs represent multiple workers at the same building. `WorkersAt` counts them and `IsStaffed` checks whether at least one is present. Assignments carry over between waves.
 - New games assign two workers to Restaurant and BeachBar, leaving Reception empty. Unlocking Pool or Bungalows adds its worker on that building and keeps the previous empty building empty. There are always two/three/four workers for three/four/five unlocked buildings.
-- `SaveSystem.Deserialize` repairs missing, duplicate, locked or excess assignments while preserving valid assignments, currencies, levels and wave progress. Legacy worker counts are reconciled with the prototype rule. Transfers use the existing save mechanism.
-- `GameConfig.unstaffedUtilization` defaults to `0.33`; staffed buildings run at `1.0`. `BuildingView.ServiceSeconds` combines this with the existing boost. `GuestManager` reads the effective duration every frame, so moving a worker changes ongoing service immediately without resetting progress.
+- Loading keeps assignments up to each building's slot limit and redistributes excess workers. The same check runs when the debug controls lower a building's level.
+- The default speed is 0.33× with no workers and 1× with one. Each additional worker adds half the previous speed gain (`GameConfig.additionalWorkerGainRatio`). A 10-second service takes about 30.3, 10.0, 7.5 or 6.7 seconds with zero to three workers. Boosts halve these durations. Every occupied guest seat uses `BuildingView.ServiceSeconds` each frame, so transfers preserve progress.
 - `StaffAllocationPanel` builds uGUI/TMP controls using the sprites already assigned to `BuildingUpgradePanel`. No prefab, scene, input-system or package changes are needed.
 
 ## Sudden rush (BRYN-56, BRYN-57)

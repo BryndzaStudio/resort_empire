@@ -12,6 +12,9 @@ public class StaffAllocationPanel : MonoBehaviour
     private TMP_Text title;
     private TMP_Text instruction;
     private TMP_Text status;
+    private Button receiveButton;
+    private Button sendButton;
+    private bool sending;
     private BuildingState selected;
     private readonly List<Button> buttons = new List<Button>();
     private readonly List<TMP_Text> labels = new List<TMP_Text>();
@@ -27,6 +30,7 @@ public class StaffAllocationPanel : MonoBehaviour
             instance = new GameObject("StaffAllocationPanel").AddComponent<StaffAllocationPanel>();
         }
         instance.selected = building;
+        instance.sending = false; // Prefer receiving if both directions are available.
         instance.root.SetActive(true);
         instance.Refresh();
     }
@@ -63,8 +67,14 @@ public class StaffAllocationPanel : MonoBehaviour
         }
 
         GameState state = manager.CurrentState;
-        bool sending = state.IsStaffed(selected);
-        title.text = "Personál: " + DisplayName(selected.type);
+        int workers = state.WorkersAt(selected);
+        bool canChooseDirection = workers > 0 && workers < selected.workerSlots;
+        if (!canChooseDirection) sending = workers > 0;
+        receiveButton.gameObject.SetActive(canChooseDirection);
+        sendButton.gameObject.SetActive(canChooseDirection);
+        receiveButton.interactable = sending;
+        sendButton.interactable = !sending;
+        title.SetText(WorkerLabel(selected.type), workers, selected.workerSlots);
         instruction.text = sending ? "Vyber budovu, kam pracovníka presunúť." : "Vyber budovu, odkiaľ pracovníka presunúť.";
         status.text = manager.CanTransferStaff ? "Presun je zadarmo a okamžitý." : "Počas pauzy nie je možné presúvať personál.";
         candidates.Clear();
@@ -78,7 +88,7 @@ public class StaffAllocationPanel : MonoBehaviour
             buttons[i].gameObject.SetActive(visible);
             if (!visible) continue;
             BuildingState candidate = candidates[i];
-            labels[i].text = DisplayName(candidate.type) + (state.IsStaffed(candidate) ? "   1/1" : "   0/1");
+            labels[i].SetText(WorkerLabel(candidate.type), state.WorkersAt(candidate), candidate.workerSlots);
             BuildingState source = sending ? selected : candidate;
             BuildingState target = sending ? candidate : selected;
             buttons[i].interactable = state.CanTransferWorker(source, target, !manager.CanTransferStaff);
@@ -89,7 +99,6 @@ public class StaffAllocationPanel : MonoBehaviour
     {
         if (selected == null || index >= candidates.Count || GameManager.Instance == null) return;
         GameManager manager = GameManager.Instance;
-        bool sending = manager.CurrentState.IsStaffed(selected);
         BuildingState source = sending ? selected : candidates[index];
         BuildingState target = sending ? candidates[index] : selected;
         if (manager.TryTransferStaff(source, target)) Hide();
@@ -117,14 +126,17 @@ public class StaffAllocationPanel : MonoBehaviour
             new Color(0.96f, 0.88f, 0.7f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
         panel.rectTransform.sizeDelta = new Vector2(720, 800);
         title = Text("Title", panel.transform, 36, new Vector2(0.1f, 0.87f), new Vector2(0.82f, 0.97f));
-        instruction = Text("Instruction", panel.transform, 28, new Vector2(0.08f, 0.77f), new Vector2(0.92f, 0.86f));
+        // A partially staffed building can both receive and send a worker.
+        receiveButton = DirectionButton(panel.transform, false, 0.08f, "Presunúť sem");
+        sendButton = DirectionButton(panel.transform, true, 0.51f, "Presunúť odtiaľto");
+        instruction = Text("Instruction", panel.transform, 28, new Vector2(0.06f, 0.66f), new Vector2(0.94f, 0.74f));
         status = Text("Status", panel.transform, 26, new Vector2(0.08f, 0.035f), new Vector2(0.92f, 0.12f));
 
         for (int i = 0; i < System.Enum.GetValues(typeof(BuildingType)).Length; i++)
         {
-            float top = 0.75f - i * 0.12f;
+            float top = 0.65f - i * 0.10f;
             Image row = Image("Building_" + i, panel.transform, buttonSprite, new Color(0.2f, 0.6f, 0.5f),
-                new Vector2(0.12f, top - 0.10f), new Vector2(0.88f, top));
+                new Vector2(0.12f, top - 0.09f), new Vector2(0.88f, top));
             Button button = row.gameObject.AddComponent<Button>();
             int index = i;
             button.onClick.AddListener(() => Transfer(index));
@@ -139,6 +151,23 @@ public class StaffAllocationPanel : MonoBehaviour
         close.rectTransform.anchoredPosition = new Vector2(-30, -30);
         close.gameObject.AddComponent<Button>().onClick.AddListener(Hide);
         if (close.sprite == null) Text("X", close.transform, 30, Vector2.zero, Vector2.one).text = "X";
+    }
+
+    private Button DirectionButton(Transform parent, bool send, float left, string caption)
+    {
+        Image image = Image(send ? "Send" : "Receive", parent, buttonSprite, new Color(0.2f, 0.6f, 0.5f),
+            new Vector2(left, 0.74f), new Vector2(left + 0.41f, 0.82f));
+        Button button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.onClick.AddListener(() =>
+        {
+            sending = send;
+            Refresh();
+        });
+        TMP_Text label = Text("Label", image.transform, 26, new Vector2(0.06f, 0.1f), new Vector2(0.94f, 0.9f));
+        label.text = caption;
+        label.color = Color.white;
+        return button;
     }
 
     private static RectTransform Rect(string name, Transform parent, Vector2 min, Vector2 max)
@@ -174,16 +203,16 @@ public class StaffAllocationPanel : MonoBehaviour
         return text;
     }
 
-    private static string DisplayName(BuildingType type)
+    private static string WorkerLabel(BuildingType type)
     {
         return type switch
         {
-            BuildingType.Restaurant => "Reštaurácia",
-            BuildingType.BeachBar => "Beach bar",
-            BuildingType.Reception => "Recepcia",
-            BuildingType.Pool => "Bazén",
-            BuildingType.Bungalows => "Bungalovy",
-            _ => type.ToString()
+            BuildingType.Restaurant => "Reštaurácia   {0}/{1}",
+            BuildingType.BeachBar => "Beach bar   {0}/{1}",
+            BuildingType.Reception => "Recepcia   {0}/{1}",
+            BuildingType.Pool => "Bazén   {0}/{1}",
+            BuildingType.Bungalows => "Bungalovy   {0}/{1}",
+            _ => type + "   {0}/{1}"
         };
     }
 }

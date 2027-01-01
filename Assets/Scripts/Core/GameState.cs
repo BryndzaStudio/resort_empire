@@ -12,7 +12,7 @@ public class GameState
     public int resortValue;
     public List<BuildingState> buildings;
     public int workerCount;
-    // BRYN-39: one anonymous worker per listed building; stable enum IDs survive saves.
+    // One entry per worker. Repeated building IDs represent workers sharing a building.
     public List<BuildingType> workerAssignments;
 
     // BRYN-26: počet dokončených vĺn (míľnik na odomknutie budov). Starý save ho nemá, preto začína na 0.
@@ -40,12 +40,18 @@ public class GameState
         EnsureStaffing();
     }
 
-    // BRYN-22/39: badges and service read the same persistent assignments.
-    public bool IsStaffed(BuildingState building)
+    public int WorkersAt(BuildingState building)
     {
-        return building != null && building.isActive && buildings.Contains(building) &&
-            workerAssignments != null && workerAssignments.Contains(building.type);
+        if (building == null || !building.isActive || !buildings.Contains(building) || workerAssignments == null)
+            return 0;
+
+        int count = 0;
+        foreach (BuildingType type in workerAssignments)
+            if (type == building.type) count++;
+        return count;
     }
+
+    public bool IsStaffed(BuildingState building) => WorkersAt(building) > 0;
 
     // BRYN-35: repair legacy saves once, preserving valid assignments and all resources.
     public void EnsureStaffing()
@@ -53,9 +59,17 @@ public class GameState
         if (workerAssignments == null) workerAssignments = new List<BuildingType>();
         int activeCount = buildings.FindAll(b => b != null && b.isActive).Count;
         workerCount = Math.Max(0, activeCount - 1);
-        var seen = new HashSet<BuildingType>();
+        // Keep assignments in save order, including valid second and third workers.
+        var freeSlots = new Dictionary<BuildingType, int>();
+        foreach (BuildingState building in buildings)
+            if (building != null && building.isActive) freeSlots[building.type] = building.workerSlots;
+
         workerAssignments.RemoveAll(type =>
-            !buildings.Exists(b => b != null && b.isActive && b.type == type) || !seen.Add(type));
+        {
+            if (!freeSlots.TryGetValue(type, out int remaining) || remaining == 0) return true;
+            freeSlots[type] = remaining - 1;
+            return false;
+        });
         while (workerAssignments.Count > workerCount)
         {
             workerAssignments.RemoveAt(workerAssignments.Count - 1);
@@ -73,10 +87,10 @@ public class GameState
     public bool CanTransferWorker(BuildingState source, BuildingState target, bool paused)
     {
         return !paused && source != target && IsStaffed(source) && target != null &&
-            target.isActive && buildings.Contains(target) && !IsStaffed(target);
+            target.isActive && buildings.Contains(target) && WorkersAt(target) < target.workerSlots;
     }
 
-    // BRYN-33/34/36: one slot, unlocked buildings only, no currency changes.
+    // BRYN-33/34/36: move exactly one worker between unlocked buildings for free.
     public bool TryTransferWorker(BuildingState source, BuildingState target, bool paused)
     {
         if (!CanTransferWorker(source, target, paused)) return false;
