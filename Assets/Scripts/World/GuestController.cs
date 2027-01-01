@@ -12,6 +12,7 @@ public class GuestController : MonoBehaviour
     private float speed;
     private bool departing;
     private bool preview;
+    private bool vip;
     private SpriteRenderer guestRenderer;
     private SpriteRenderer shadow;
     private Action reachedDestination;
@@ -62,6 +63,13 @@ public class GuestController : MonoBehaviour
         this.departing = departing;
         reachedDestination = null;
         HasFinishedPierJourney = false;
+    }
+
+    // BRYN-147: use the same path and sorting, without entering wave registration or statistics.
+    public void SetupVip(Sprite sprite, Vector3[] path, float walkSpeed)
+    {
+        vip = true;
+        Setup(sprite, path, walkSpeed, false);
     }
 
     // BRYN-51: hosť už je na ostrove (z uloženej vlny alebo odchádza z budovy), cestu po móle nerobí.
@@ -135,6 +143,7 @@ public class GuestController : MonoBehaviour
 
         HasFinishedPierJourney = true;
         pierExit = transform.position;
+        if (vip) return;
         if (preview)
         {
             Destroy(gameObject);
@@ -148,7 +157,7 @@ public class GuestController : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (!preview && GuestManager.Instance != null) GuestManager.Instance.UnregisterGuest(this);
+        if (!preview && !vip && GuestManager.Instance != null) GuestManager.Instance.UnregisterGuest(this);
     }
 
     private static void Raise(Action<GuestController> handlers, GuestController guest)

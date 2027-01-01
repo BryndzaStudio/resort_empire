@@ -45,6 +45,8 @@ public static class SaveSystem
         // BRYN-21: budovy, ktoré starý save nepozná (bazén, bungalovy), sa doplnia ako stavenisko.
         state.EnsureAllBuildings();
         state.EnsureStaffing();
+        state.vip ??= new VipInvitation();
+        state.vip.EnsureRequests();
 
         // BRYN-28: kapacita sa počíta z levelu, tu už len ošetríme obsadené miesta.
         if (state.buildings != null)

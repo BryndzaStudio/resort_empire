@@ -10,6 +10,7 @@ using UnityEngine;
 public class WaveSnapshot
 {
     public bool running;          // bola rozbehnutá vlna
+    public bool carriesVip;       // BRYN-147: fixed at departure, even if a VIP is accepted later
     public int waveGuests;        // koľko hostí vlna má
     public int arrivedGuests;     // koľko z nich už došlo na ostrov
     public int servedGuests;      // koľko z nich už bolo úplne vybavených

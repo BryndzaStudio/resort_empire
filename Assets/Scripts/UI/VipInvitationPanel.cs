@@ -13,10 +13,14 @@ public sealed class VipInvitationPanel
     private readonly TMP_Text launcherText;
     private readonly GameObject overlay;
     private readonly TMP_Text title;
+    private readonly RectTransform panelRect;
     private readonly TMP_Text guestName;
     private readonly Image portrait;
+    private readonly TMP_Text summary;
+    private readonly TMP_Text columnTitle;
     private readonly TMP_Text[] rows = new TMP_Text[4];
     private readonly TMP_Text[] costs = new TMP_Text[4];
+    private readonly Button[] supply = new Button[4];
     private readonly Button accept;
     private readonly Button later;
     private readonly Button decline;
@@ -24,6 +28,9 @@ public sealed class VipInvitationPanel
     private VipInvitation invitation;
     private VipGuest guest;
     private VipDecision decision;
+    private (int materials, int completed, bool arrived, bool arriving) lastSummary;
+    private bool arriving;
+    private int lastSeconds;
 
     public VipInvitationPanel(Transform hud, BoatController boat)
     {
@@ -52,7 +59,7 @@ public sealed class VipInvitationPanel
         Vector2 center = new Vector2(0.5f, 0.5f);
         Image panel = NewImage("Invitation", overlay.transform, style != null ? style.PanelSprite : null,
             new Color(1f, 0.92f, 0.76f), center, center);
-        panel.rectTransform.sizeDelta = new Vector2(880, 810);
+        panelRect = panel.rectTransform;
         Transform body = panel.transform;
         title = NewText("Title", body, 40, Ink, new Vector2(0.18f, 0.87f), new Vector2(0.82f, 0.97f));
         portrait = NewImage("Portrait", body, null, Color.white,
@@ -61,10 +68,11 @@ public sealed class VipInvitationPanel
         guestName = NewText("Guest", body, 37, Teal, new Vector2(0.27f, 0.70f), new Vector2(0.91f, 0.82f));
         guestName.fontStyle = FontStyles.Bold;
         guestName.alignment = TextAlignmentOptions.Left;
+        summary = NewText("VisitSummary", body, 25, Ink, new Vector2(0.27f, 0.665f), new Vector2(0.92f, 0.735f));
+        summary.alignment = TextAlignmentOptions.Left;
         NewText("Requirements", body, 23, Ink, new Vector2(0.11f, 0.62f), new Vector2(0.71f, 0.68f))
             .text = "Požiadavky • budovy a personál";
-        NewText("Materials", body, 23, Ink, new Vector2(0.71f, 0.62f), new Vector2(0.91f, 0.68f))
-            .text = "Materiály";
+        columnTitle = NewText("Materials", body, 23, Ink, new Vector2(0.71f, 0.62f), new Vector2(0.91f, 0.68f));
         for (int i = 0; i < rows.Length; i++)
         {
             float top = 0.62f - 0.107f * i;
@@ -73,6 +81,12 @@ public sealed class VipInvitationPanel
             rows[i] = NewText("Details", row.transform, 27, Ink, new Vector2(0.035f, 0.04f), new Vector2(0.77f, 0.96f));
             rows[i].alignment = TextAlignmentOptions.Left;
             costs[i] = NewText("Amount", row.transform, 30, Teal, new Vector2(0.77f, 0), Vector2.one);
+            int index = i;
+            supply[i] = ActionButton(row.transform, "Supply" + i, "", primary, Color.white, 0.78f, 0.99f);
+            var rect = (RectTransform)supply[i].transform;
+            rect.anchorMin = new Vector2(0.78f, 0.09f);
+            rect.anchorMax = new Vector2(0.99f, 0.91f);
+            supply[i].onClick.AddListener(() => Supply(index));
         }
 
         decline = ActionButton(body, "Decline", "Odmietnuť", secondary, Ink, 0.08f, 0.34f);
@@ -102,40 +116,139 @@ public sealed class VipInvitationPanel
     {
         bool visible = wave != null && (wave.IsAwaitingWave || wave.IsWaveRunning)
             && current.decision != VipDecision.Declined;
+        arriving = wave != null && wave.IsWaveRunning && boat != null && boat.VipPassenger == current.guest;
+        launcherText.text = current.decision != VipDecision.Accepted ? "VIP pozvánka" :
+            current.arrived ? "VIP návšteva" : arriving ? "VIP prichádza" : "VIP • ďalšia vlna";
         if (launcher.gameObject.activeSelf != visible) launcher.gameObject.SetActive(visible);
         if (!visible && overlay.activeSelf) overlay.SetActive(false);
-        if (invitation == current && guest == current.guest && decision == current.decision) return;
+        if (invitation == current && guest == current.guest && decision == current.decision)
+        {
+            if (overlay.activeSelf && decision == VipDecision.Accepted) RefreshBoard();
+            return;
+        }
 
         overlay.SetActive(false);
         invitation = current;
         guest = current.guest;
         decision = current.decision;
-        launcherText.text = decision == VipDecision.Accepted ? "VIP návšteva" : "VIP pozvánka";
     }
 
     private void Open()
     {
         VipOffer offer = VipOffer.For(guest);
         bool pending = invitation.CanRespond;
-        title.text = pending ? "VIP pozvánka" : "Návšteva prijatá";
+        panelRect.sizeDelta = new Vector2(pending ? 880 : 1060, 810);
+        title.text = pending ? "VIP pozvánka" : "VIP požiadavky";
+        columnTitle.text = pending ? "Materiály" : "Stav";
+        if (pending) summary.text = "Po prijatí príde s ďalšou vlnou.";
+        guestName.rectTransform.anchorMin = new Vector2(0.27f, 0.73f);
         guestName.text = offer.title;
         portrait.sprite = boat != null ? boat.VipPortrait(offer.portraitIndex) : null;
         portrait.enabled = portrait.sprite != null;
         for (int i = 0; i < rows.Length; i++)
         {
             VipOffer.Request request = offer.requests[i];
-            string needs = request.building;
+            string needs = request.LocationName;
             if (request.role != StaffRole.None)
-                needs += (needs == null ? "" : " • ") + StaffHiringPanel.Name(request.role);
+                needs += " • " + StaffHiringPanel.Name(request.role);
             string bonus = i == rows.Length - 1 ? "<color=#0C5D58>Bonus • </color>" : "";
             rows[i].text = $"<b>{bonus}{request.title}</b>\n<size=85%>{needs}</size>";
-            costs[i].text = request.materials == 0 ? "–" : request.materials.ToString();
+            rows[i].rectTransform.anchorMax = new Vector2(pending ? 0.77f : 0.55f, 0.96f);
+            costs[i].rectTransform.anchorMin = new Vector2(pending ? 0.77f : 0.55f, 0);
+            costs[i].rectTransform.anchorMax = Vector2.one;
+            costs[i].color = Teal;
+            supply[i].gameObject.SetActive(false);
+            if (pending)
+                costs[i].text = request.materials == 0 ? "–" : request.materials.ToString();
+            else
+                supply[i].GetComponentInChildren<TMP_Text>(true).text = $"Dodať {request.materials}";
         }
         accept.gameObject.SetActive(pending);
         later.gameObject.SetActive(pending);
         decline.gameObject.SetActive(pending);
         close.gameObject.SetActive(!pending);
+        if (!pending)
+        {
+            lastSummary = (-1, -1, false, false);
+            lastSeconds = -1;
+            RefreshBoard();
+        }
         overlay.SetActive(true);
+    }
+
+    // BRYN-147: use the same four rows after acceptance. Only missing requests
+    // have an action. Ready requests start automatically when the VIP is free.
+    private void RefreshBoard()
+    {
+        GameManager manager = GameManager.Instance;
+        int materials = manager.CurrentState.materials;
+        int completed = 0;
+        for (int i = 0; i < rows.Length; i++)
+        {
+            VipRequestProgress progress = invitation.requests[i];
+            bool missing = progress.status == VipRequestStatus.Missing;
+            TMP_Text status = costs[i];
+            if (supply[i].gameObject.activeSelf != missing)
+            {
+                supply[i].gameObject.SetActive(missing);
+                status.rectTransform.anchorMax = new Vector2(missing ? 0.78f : 1f, 1f);
+            }
+            switch (progress.status)
+            {
+                case VipRequestStatus.Missing:
+                    int price = VipOffer.For(guest).requests[i].materials;
+                    supply[i].interactable = !manager.IsPaused && materials >= price;
+                    status.color = Ink;
+                    status.text = "Čaká na\nmateriály";
+                    break;
+                case VipRequestStatus.Ready:
+                    status.color = Teal;
+                    status.text = "Pripravená";
+                    break;
+                case VipRequestStatus.InProgress:
+                    status.color = Teal;
+                    if (!progress.atDestination)
+                    {
+                        lastSeconds = -1;
+                        status.text = "VIP je na ceste";
+                    }
+                    else if (lastSeconds != Mathf.CeilToInt(progress.secondsLeft))
+                    {
+                        lastSeconds = Mathf.CeilToInt(progress.secondsLeft);
+                        status.SetText("Prebieha • {0} s", lastSeconds);
+                    }
+                    break;
+                case VipRequestStatus.Completed:
+                    status.color = Teal;
+                    status.text = "Dokončená";
+                    if (i < rows.Length - 1) completed++;
+                    break;
+            }
+        }
+        if (lastSummary == (materials, completed, invitation.arrived, arriving)) return;
+        lastSummary = (materials, completed, invitation.arrived, arriving);
+        summary.SetText(invitation.arrived ? "Materiály: {0}     Základné: {1}/3" :
+            arriving ? "Materiály: {0}     VIP prichádza na ostrov" :
+            "Materiály: {0}     VIP príde s ďalšou vlnou", materials, completed);
+    }
+
+    private void Supply(int index)
+    {
+        GameManager manager = GameManager.Instance;
+        GameState state = manager.CurrentState;
+        VipInvitation visit = invitation;
+        VipGuest expected = guest;
+        var request = VipOffer.For(expected).requests[index];
+        PurchaseConfirmationPanel.Show($"Dodať materiály na požiadavku „{request.title}“?",
+            request.materials, request.materials == 1 ? "materiál" : "materiály", () =>
+            {
+                if (manager == null || manager.IsPaused || manager.CurrentState != state ||
+                    !overlay.activeInHierarchy || state.vip != visit || visit.guest != expected ||
+                    !state.TrySupplyVipRequest(index, request.materials)) return false;
+                manager.SaveGame();
+                RefreshBoard();
+                return true;
+            });
     }
 
     private void Respond(VipDecision choice)

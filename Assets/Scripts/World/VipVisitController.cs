@@ -1,0 +1,146 @@
+using TMPro;
+using UnityEngine;
+
+// BRYN-147: the VIP shares the wave boat, but never enters its queues or statistics.
+public sealed class VipVisitController : MonoBehaviour
+{
+    private BoatController boat;
+    private GuestController prefab;
+    private Vector3 shore;
+    private float speed;
+    private VipInvitation visit;
+    private VipGuest guest;
+    private GuestController visitor;
+    private IslandView island;
+    private int walkingTo = -1;
+    private float idleSeconds;
+    private int nextStop;
+    private static readonly VipDestination[] Stroll =
+        { VipDestination.Reception, VipDestination.Restaurant, VipDestination.BeachBar };
+
+    public void Initialize(BoatController boat, GuestController prefab, Vector3 pierEnd, float speed)
+    {
+        this.boat = boat;
+        this.prefab = prefab;
+        this.speed = speed;
+        island = FindAnyObjectByType<IslandView>();
+        shore = pierEnd;
+    }
+
+    public void Disembark(VipGuest passenger, Vector3 deck, Vector3 pierStart)
+    {
+        VipInvitation current = GameManager.Instance.CurrentState.vip;
+        if (current.decision != VipDecision.Accepted || current.guest != passenger ||
+            current.arrived || visitor != null) return;
+
+        Spawn(current, deck, new[] { pierStart, shore });
+    }
+
+    private void Update()
+    {
+        var manager = GameManager.Instance;
+        var current = manager != null ? manager.CurrentState?.vip : null;
+        if (visit != null && (visit != current || visit.decision != VipDecision.Accepted || guest != visit.guest))
+            ClearVisit();
+        if (current == null || current.decision != VipDecision.Accepted || manager.IsPaused || Time.deltaTime <= 0f)
+            return;
+
+        if (visit == null)
+        {
+            // Until the wave boat docks, an accepted invitation has no island guest.
+            if (!current.arrived) return;
+            Spawn(current, current.position, null);
+            visitor.MarkArrived(shore);
+        }
+        if (visitor == null || !visitor.HasFinishedPierJourney || island == null) return;
+        visit.position = visitor.transform.position;
+        if (!visit.arrived)
+        {
+            visit.arrived = true;
+            manager.SaveGame();
+        }
+        UpdateRequests(manager);
+    }
+
+    private void Spawn(VipInvitation current, Vector3 point, Vector3[] path)
+    {
+        visit = current;
+        guest = current.guest;
+        visitor = Instantiate(prefab, point, Quaternion.identity);
+        visitor.name = "VIP " + guest;
+        Sprite sprite = boat.VipPortrait(VipOffer.For(guest).portraitIndex);
+        visitor.SetupVip(sprite, path, speed);
+
+        var label = new GameObject("VIP").AddComponent<TextMeshPro>();
+        label.transform.SetParent(visitor.transform, false);
+        float height = sprite != null ? sprite.bounds.max.y : 5f;
+        label.transform.localPosition = Vector3.up * (height + 1.6f);
+        label.alignment = TextAlignmentOptions.Center;
+        label.fontStyle = FontStyles.Bold;
+        label.fontSize = 28;
+        label.color = new Color32(255, 219, 70, 255);
+        label.outlineColor = new Color32(59, 33, 5, 255);
+        label.outlineWidth = 0.32f;
+        label.sortingOrder = 3000;
+        label.text = "VIP";
+    }
+
+    private void UpdateRequests(GameManager manager)
+    {
+        int index = visit.ActiveRequest;
+        if (index < 0)
+        {
+            float duration = manager.Config != null ? manager.Config.vipRequestSeconds : 10f;
+            index = visit.StartNext(duration);
+            if (index < 0)
+            {
+                StrollWhileWaiting();
+                return;
+            }
+            manager.SaveGame();
+        }
+
+        VipRequestProgress request = visit.requests[index];
+        if (!request.atDestination)
+        {
+            if (walkingTo == index) return;
+            walkingTo = index;
+            VipDestination destination = VipOffer.For(guest).requests[index].destination;
+            Vector3 stop = destination == VipDestination.Pier ? shore : island.VipStop(destination);
+            visitor.MoveTo(stop, () =>
+            {
+                request.atDestination = true;
+                visit.position = visitor.transform.position;
+            });
+            return;
+        }
+
+        if (visit.AdvanceService(Time.deltaTime))
+        {
+            walkingTo = -1;
+            idleSeconds = 4f;
+            manager.SaveGame();
+        }
+    }
+
+    private void StrollWhileWaiting()
+    {
+        idleSeconds -= Time.deltaTime;
+        if (idleSeconds > 0) return;
+        // A newly supplied request can replace this route immediately.
+        idleSeconds = float.PositiveInfinity;
+        visitor.MoveTo(island.VipStop(Stroll[nextStop]), () => idleSeconds = 4f);
+        nextStop = (nextStop + 1) % Stroll.Length;
+    }
+
+    private void OnDisable() => ClearVisit();
+
+    private void ClearVisit()
+    {
+        if (visitor != null) Destroy(visitor.gameObject);
+        visit = null;
+        walkingTo = -1;
+        idleSeconds = 0f;
+        nextStop = 0;
+    }
+}

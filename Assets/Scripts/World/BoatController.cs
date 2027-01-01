@@ -29,6 +29,8 @@ public class BoatController : MonoBehaviour
     [SerializeField] private Transform pierEnd;
 
     private BoatMotion motion;
+    private VipVisitController vipVisit;
+    public VipGuest? VipPassenger { get; private set; }
     private Sprite[] Passengers => motion.Vip ? vipSprites : guestSprites;
     private bool ready;
     private bool running;
@@ -52,6 +54,8 @@ public class BoatController : MonoBehaviour
         }
 
         motion.Prepare(FlatPosition(pierStart), FlatPosition(pierEnd));
+        vipVisit = gameObject.AddComponent<VipVisitController>();
+        vipVisit.Initialize(this, guestPrefab, FlatPosition(pierEnd), guestSpeed);
         ready = true;
 
         if (startOnWaveRequest) TryStartTrips();
@@ -102,6 +106,11 @@ public class BoatController : MonoBehaviour
 #if UNITY_EDITOR
         EndPreview();
 #endif
+        // Freeze the passenger list at wave start, before the boat starts sailing.
+        // Accepting an invitation while it is underway reserves the next trip.
+        VipInvitation vip = GameManager.Instance?.CurrentState?.vip;
+        VipPassenger = vip != null && vip.decision == VipDecision.Accepted && !vip.arrived
+            ? vip.guest : (VipGuest?)null;
         waveQueued = true;
         TryStartTrips();
     }
@@ -133,6 +142,7 @@ public class BoatController : MonoBehaviour
         {
             waveQueued = false;
             departureRequested = false;
+            PrepareWaveBoat();
 
             int count = arrivingGuests;
             float interval = guestInterval;
@@ -150,9 +160,23 @@ public class BoatController : MonoBehaviour
         running = false;
     }
 
+    private void PrepareWaveBoat()
+    {
+        int index = VipPassenger.HasValue ? motion.VipVesselIndex : 0;
+        motion.Prepare(FlatPosition(pierStart), FlatPosition(pierEnd), index);
+    }
+
+    private void DisembarkVip()
+    {
+        if (VipPassenger.HasValue)
+            vipVisit.Disembark(VipPassenger.Value, motion.BoardingPoint, FlatPosition(pierStart));
+    }
+
     private IEnumerator BringGuests(int count, float interval)
     {
         yield return motion.Sail(true);
+        // Use the existing pause to give the VIP a head start on the pier.
+        DisembarkVip();
         yield return new WaitForSeconds(dockPause);
         yield return SendGuests(count, false, interval);
     }
@@ -295,7 +319,7 @@ public class BoatController : MonoBehaviour
     }
 
     // BRYN-51: pokračovanie rozbehnutej vlny po načítaní hry: loď privezie hostí, ktorí ešte nedošli na ostrov.
-    public void ResumeWave(int remainingGuests)
+    public void ResumeWave(int remainingGuests, bool carriesVip)
     {
         if (!ready || running)
         {
@@ -305,6 +329,8 @@ public class BoatController : MonoBehaviour
 #if UNITY_EDITOR
         EndPreview();
 #endif
+        VipPassenger = carriesVip ? GameManager.Instance.CurrentState.vip.guest : (VipGuest?)null;
+        PrepareWaveBoat();
         running = true;
         StartCoroutine(ResumeRoutine(remainingGuests));
     }
@@ -320,6 +346,7 @@ public class BoatController : MonoBehaviour
         else
         {
             motion.Dock(); // všetci už došli, loď len čaká pri móle
+            DisembarkVip();
         }
 
         yield return WaitAndLeave();
@@ -357,7 +384,8 @@ public class BoatController : MonoBehaviour
     // Náhodne zamiešaný zoznam spritov hostí.
     private List<Sprite> ShuffledSprites()
     {
-        var list = new List<Sprite>(Passengers);
+        // Only the editor preview replaces the entire passenger list with VIP art.
+        var list = new List<Sprite>(guestSprites);
 
         for (int i = list.Count - 1; i > 0; i--)
         {
