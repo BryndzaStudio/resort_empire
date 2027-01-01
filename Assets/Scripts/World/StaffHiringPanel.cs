@@ -29,7 +29,7 @@ public sealed class StaffHiringPanel
         page = panel.gameObject;
         Text("Title", 38, 0.87f, 0.97f).text = "Nábor personálu";
         managerInfo = Text("ManagerInfo", 28, 0.72f, 0.83f);
-        Text("VipInfo", 25, 0.49f, 0.59f).text = "VIP špecialisti pre celý rezort\nVIP požiadavky zatiaľ nie sú dostupné.";
+        Text("VipInfo", 25, 0.49f, 0.59f).text = "VIP špecialisti pre celý rezort\nPožadované roly nájdeš v pozvánke.";
         balance = Text("Balance", 25, 0.18f, 0.24f);
 
         float[] bottoms = { 0.61f, 0.38f, 0.26f };
@@ -112,7 +112,7 @@ public sealed class StaffHiringPanel
                 page.activeInHierarchy && target.isActive && manager.TryHireRole(role, price));
     }
 
-    private static string Name(StaffRole role) => role switch
+    internal static string Name(StaffRole role) => role switch
     {
         StaffRole.Receptionist => "Recepčný",
         StaffRole.Chef => "Šéfkuchár",

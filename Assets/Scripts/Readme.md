@@ -22,13 +22,14 @@ These controls work while the game is running in Unity Play mode, provided the `
 | W   | Transfer one worker to another building with a free worker slot |
 | F8  | Enable upgrade testing, unlock all buildings and disable saving until Play Mode ends |
 | F9  | Enable the same test mode and set all buildings to level 5 |
+| V   | After F8 or F9, cycle to the next VIP invitation, including after accepting a visit |
 | L   | Cycle building levels through 1–3, or 1–5 in upgrade test mode |
 | F   | Toggle between normal speed and 10× speed |
 | R   | Trigger a Sudden rush now in the running wave (BRYN-56/57) |
 | 1 / 2 / 3 | Preview the small boat, passenger boat or yacht at the pier between waves |
 | T | Play or restart the selected boat's arrival, disembarkation and departure |
 | 0 | End the boat preview and restore Start Wave |
-| P   | Print game state, worker count and limit, paid hires, next worker price, managers and VIP specialists |
+| P   | Print game state, staffing, next worker price, current VIP guest and invitation decision |
 
 Click inside the Game view before using the controls.
 
@@ -218,6 +219,14 @@ Click inside the Game view before using the controls.
 - The first hire costs 400 coins. Each paid hire raises the next price by 200 across the resort. Transfers and building unlocks leave the price unchanged. Saves store `hiredWorkerCount` and assignments.
 - Hiring stops at 80% of all unlocked worker slots, rounded down, counting free staff too. Tune `firstWorkerCost`, `workerCostIncrease` and `workerCapRatio` in `GameConfig`. At least one slot stays free.
 - Regular upgrades currently end at level 3, where free staff already reach the limit. In Play Mode press **F9** for 15 slots and a hiring limit of 12. Confirm a hire and check that the next offer rises to 600. Press **P** to inspect the roster. F9 disables saving for that session.
+
+## VIP invitations (BRYN-143)
+
+- Open **VIP pozvánka** below **Stav rezortu** before or during a wave. The wave keeps running while the preview is open. The result screen takes priority when the wave ends.
+- **Prijať** saves the visit. Reopen **VIP návšteva** to review the same guest across waves and restarts. The visit stays active until visit completion is implemented.
+- **Neskôr** keeps the offer available across waves. **Odmietnuť** hides it until the wave ends. Declined and unanswered offers rotate to the next guest on wave completion. No choice changes resources, ratings or regular guest counts.
+- New games and older saves start with the Travel Blogger, followed by the Wedding Couple, Investor and Influencer. `Assets/Scripts/Core/VipOffer.cs` contains example requests and material quantities for each guest. The preview lists buildings, staff and materials. Request fulfillment, scoring and rewards are separate stories.
+- To review all four offers without changing your save, enter Play Mode, press **F8**, then use **V** to cycle guests and **P** to inspect the saved decision in memory.
 
 ## Managers and VIP specialists (BRYN-38)
 

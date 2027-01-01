@@ -133,6 +133,14 @@ public class GameStateTester : MonoBehaviour
             }
         }
 
+        // BRYN-143: cycle all offers only in the existing no-save test mode.
+        if (Input.GetKeyDown(KeyCode.V) && TestingUpgrades)
+        {
+            VipInvitation vip = GameManager.Instance.CurrentState.vip;
+            vip.decision = VipDecision.Pending;
+            vip.OnWaveCompleted();
+        }
+
         if (Input.GetKeyDown(KeyCode.P))
         {
             var state = GameManager.Instance.CurrentState;
@@ -144,6 +152,7 @@ public class GameStateTester : MonoBehaviour
                 $"Workers: {state.workerCount}/{GameManager.Instance.WorkerLimit}, " +
                 $"Paid hires: {state.hiredWorkerCount}, next cost: {GameManager.Instance.NextWorkerCost}, " +
                 $"Managers and VIP specialists: {string.Join(", ", state.hiredRoles)}, " +
+                $"VIP: {state.vip.guest} ({state.vip.decision}), " +
                 $"Waves completed: {state.wavesCompleted}"
             );
 
